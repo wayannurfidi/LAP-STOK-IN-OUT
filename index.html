@@ -778,8 +778,11 @@ function renderStokDateOptions(){
 function formatTglIndo(iso){
   if(!iso) return '—';
   const bln=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-  const [y,m,d]=iso.split('-').map(Number);
-  if(!y||!m||!d) return iso;
+  // Normalisasi: ambil 10 karakter pertama (yyyy-MM-dd) walau inputnya
+  // ISO datetime penuh ("2026-06-20T00:00:00.000Z") atau objek Date.
+  const s = (iso instanceof Date) ? iso.toISOString() : String(iso);
+  const [y,m,d]=s.slice(0,10).split('-').map(Number);
+  if(!y||!m||!d) return s;
   return `${d} ${bln[m-1]} ${y}`;
 }
 
@@ -814,13 +817,21 @@ async function fetchFromSheets(){
     document.getElementById('dataDateBadge').textContent=label+tglLabel;
     setSyncStatus('ok','✅ Update: '+ts);
     hideSplash();
-    populateFilters(); resetFilters();
-    renderStokDateOptions();
+
+    // ── Render tahap berikutnya diisolasi: kalau salah satu gagal,
+    // data yang sudah berhasil diambil TETAP tersimpan & tidak memicu
+    // alert "gagal mengambil data" yang menyesatkan. Error tetap
+    // dicatat ke console supaya mudah dilacak. ──
+    try{ populateFilters(); }catch(e){ console.error('[populateFilters] error:', e); }
+    try{ resetFilters(); }catch(e){ console.error('[resetFilters] error:', e); }
+    try{ renderStokDateOptions(); }catch(e){ console.error('[renderStokDateOptions] error:', e); }
+
   }catch(err){
+    console.error('[fetchFromSheets] error:', err);
     setSyncStatus('err','❌ '+err.message);
     alert('Gagal mengambil data dari Google Sheets:\n'+err.message+'\n\nPastikan URL Apps Script benar dan sudah di-deploy sebagai Web App.');
   }finally{
-    btn.disabled=false; btn.innerHTML='🔄 Refresh Data';
+    if(btn){ btn.disabled=false; btn.innerHTML='🔄 Refresh Data'; }
   }
 }
 
@@ -838,6 +849,16 @@ function switchPage(page){
   if(page==='mutasi' && mutasiRawData.length===0){
     fetchMutasiFromSheets();
   }
+
+  // Chart.js sering gagal menghitung ukuran canvas yang sebelumnya
+  // disembunyikan via display:none (lastWidth/lastHeight jadi 0).
+  // Resize manual setelah browser selesai reflow (requestAnimationFrame)
+  // supaya chart di halaman yang baru aktif tampil normal, tidak blank.
+  requestAnimationFrame(()=>{
+    Object.values(charts).forEach(c=>{
+      try{ c && c.resize && c.resize(); }catch(e){ console.error('[chart resize] error:', e); }
+    });
+  });
 }
 
 // Config panel
@@ -970,7 +991,7 @@ async function fetchMutasiFromSheets(){
     const json=await res.json();
     const rows = json && json.success ? json.data : [];
     mutasiRawData = (rows||[]).map(r=>({
-      Tanggal: r['Tanggal']||'',
+      Tanggal: r['Tanggal'] ? String(r['Tanggal']).slice(0,10) : '',
       Produsen: r['Produsen']||'',
       Provinsi: r['Provinsi']||'',
       'Nama Gudang': r['Nama Gudang']||'',
@@ -982,9 +1003,10 @@ async function fetchMutasiFromSheets(){
       Selisih: (+r['Total IN']||0) - (+r['Total OUT']||0),
     }));
 
-    populateMutasiFilters();
-    resetMutasiFilters();
+    try{ populateMutasiFilters(); }catch(e){ console.error('[populateMutasiFilters] error:', e); }
+    try{ resetMutasiFilters(); }catch(e){ console.error('[resetMutasiFilters] error:', e); }
   }catch(err){
+    console.error('[fetchMutasiFromSheets] error:', err);
     alert('Gagal mengambil data Mutasi IN/OUT:\n'+err.message);
   }finally{
     if(btn){ btn.disabled=false; btn.innerHTML='🔄 Refresh Mutasi'; }
@@ -1238,8 +1260,9 @@ function classifyKategori(u){
   return 'Kantong/Sack';
 }
 function enrichRow(r){
+  const tglRaw=r['Tanggal'];
   return{
-    Tanggal:r['Tanggal']||'',
+    Tanggal: tglRaw ? String(tglRaw).slice(0,10) : '',
     Produsen:r['Produsen']||'',Provinsi:r['Provinsi']||'','Nama Gudang':r['Nama Gudang']||'',
     Plant:r['Plant']||'','Material Description':r['Material Description']||'',UoM:r['UoM']||'',
     Unrestricted:+r['Unrestricted']||0,Intransit:+r['Intransit']||0,Blocked:+r['Blocked']||0,
@@ -1546,8 +1569,10 @@ async function buildTrendStok(){
 
     const byDate={};
     rows.forEach(r=>{
-      const tgl=r['Tanggal'];
-      if(!tgl || !datesAsc.includes(tgl)) return;
+      const tglRaw=r['Tanggal'];
+      if(!tglRaw) return;
+      const tgl=String(tglRaw).slice(0,10); // normalisasi ke yyyy-MM-dd
+      if(!datesAsc.includes(tgl)) return;
       if(!byDate[tgl]) byDate[tgl]={stok:0,intransit:0,sto:0,so:0};
       byDate[tgl].stok+=(+r['Unrestricted']||0);
       byDate[tgl].intransit+=(+r['Intransit']||0);
