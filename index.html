@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Stok Pupuk — Lampung & Bengkulu</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+:root{
+  --a1:#3b82f6;--a2:#10b981;--a3:#f59e0b;--a4:#ef4444;--a5:#8b5cf6;
+}
+/* DARK MODE (default) */
+html[data-theme="dark"]{
+  --bg:#0b0f1a;--bg2:#111827;--card:#161d2e;--card2:#1c2540;--border:#1f2d4a;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --header-bg:linear-gradient(135deg,#0d1526,#111f3a,#0a1628);
+  --header-shadow:0 4px 24px rgba(0,0,0,.4);
+  --shadow-card:0 8px 32px rgba(0,0,0,.3);
+  --chart-grid:#1f2d4a;--chart-tick:#94a3b8;
+  --splash-bg:var(--bg);
+}
+/* LIGHT MODE */
+html[data-theme="light"]{
+  --bg:#f0f4f8;--bg2:#ffffff;--card:#ffffff;--card2:#f8fafc;--border:#e2e8f0;
+  --text:#0f172a;--text2:#334155;--text3:#64748b;
+  --header-bg:linear-gradient(135deg,#1e40af,#2563eb,#1d4ed8);
+  --header-shadow:0 4px 24px rgba(30,64,175,.2);
+  --shadow-card:0 4px 20px rgba(0,0,0,.08);
+  --chart-grid:#e2e8f0;--chart-tick:#475569;
+  --splash-bg:#f0f4f8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;transition:background .3s,color .3s}
+
+/* REFRESH / SYNC */
+.refresh-btn{background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:.8rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s;font-family:'Plus Jakarta Sans',sans-serif;white-space:nowrap}
+.refresh-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(16,185,129,.4)}
+.refresh-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.refresh-btn .spin{display:inline-block;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sync-status{font-size:.7rem;font-family:'DM Mono',monospace;padding:4px 10px;border-radius:20px;border:1px solid;white-space:nowrap}
+.sync-ok{color:#10b981;border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.08)}
+.sync-err{color:#ef4444;border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.08)}
+.sync-loading{color:#f59e0b;border-color:rgba(245,158,11,.3);background:rgba(245,158,11,.08)}
+
+/* CONFIG PANEL */
+.cfg-panel{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:400;align-items:center;justify-content:center}
+.cfg-panel.open{display:flex}
+.cfg-box{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:32px;max-width:520px;width:90%;box-shadow:0 24px 64px rgba(0,0,0,.5)}
+.cfg-box h3{font-size:1.1rem;font-weight:800;margin-bottom:6px}
+.cfg-box p{font-size:.82rem;color:var(--text3);margin-bottom:20px;line-height:1.6}
+.cfg-label{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:6px}
+.cfg-input{width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:10px;font-size:.82rem;font-family:'DM Mono',monospace;outline:none;transition:border-color .2s;margin-bottom:16px}
+.cfg-input:focus{border-color:var(--a1)}
+.cfg-btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.cfg-save-btn{background:linear-gradient(135deg,var(--a1),#6366f1);color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:.84rem;font-weight:700;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif}
+.cfg-cancel-btn{background:transparent;border:1px solid var(--border);color:var(--text2);border-radius:8px;padding:10px 18px;font-size:.82rem;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif}
+.cfg-test-btn{background:transparent;border:1px solid var(--a2);color:var(--a2);border-radius:8px;padding:10px 18px;font-size:.82rem;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all .2s}
+.cfg-test-btn:hover{background:var(--a2);color:#fff}
+.cfg-result{font-size:.76rem;margin-top:12px;padding:10px 14px;border-radius:8px;display:none;font-family:'DM Mono',monospace;line-height:1.5}
+.cfg-result.ok{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);color:#10b981;display:block}
+.cfg-result.err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#ef4444;display:block}
+
+html[data-theme="light"] .cfg-box{background:#fff}
+html[data-theme="light"] .cfg-input{background:#f8fafc;color:#0f172a}
+
+/* HEADER */
+header{background:var(--header-bg);border-bottom:1px solid var(--border);
+  padding:0 2rem;position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between;height:64px;box-shadow:var(--header-shadow);transition:background .3s}
+.hlogo{height:48px;width:48px;display:flex;align-items:center;justify-content:center}
+.htitle{font-size:1rem;font-weight:700;letter-spacing:-.02em}
+.hsub{font-size:.72rem;color:var(--text3);margin-top:1px}
+.badge{background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3);color:var(--a1);font-size:.72rem;font-weight:600;padding:4px 10px;border-radius:20px;font-family:'DM Mono',monospace}
+.upload-btn{background:linear-gradient(135deg,var(--a1),#6366f1);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:.8rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s;font-family:'Plus Jakarta Sans',sans-serif}
+.theme-btn{background:transparent;border:1px solid var(--border);color:var(--text2);width:36px;height:36px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1.1rem;transition:all .2s;flex-shrink:0}
+.theme-btn:hover{background:var(--card2);border-color:var(--text3);transform:rotate(20deg)}
+.upload-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(59,130,246,.4)}
+#fileInput{display:none}
+
+/* PAGE TABS (Laporan Stok / Laporan Mutasi Harian) */
+.page-tabs{display:flex;gap:4px;background:rgba(255,255,255,.06);border-radius:10px;padding:4px}
+.page-tab-btn{background:transparent;border:none;color:var(--text2);padding:7px 16px;border-radius:7px;font-size:.8rem;font-weight:600;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all .2s;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.page-tab-btn:hover{color:var(--text)}
+.page-tab-btn.active{background:var(--a1);color:#fff;box-shadow:0 2px 10px rgba(59,130,246,.4)}
+html[data-theme="light"] .page-tabs{background:rgba(0,0,0,.05)}
+.page-content{display:none}
+.page-content.active{display:block}
+
+/* DATE FILTER (dropdown tanggal/bulan, dipakai di kedua halaman) */
+.date-filter-group{display:flex;align-items:center;gap:8px}
+.date-fsel{background:var(--card);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-size:.78rem;font-family:'DM Mono',monospace;cursor:pointer;outline:none;transition:border-color .2s}
+.date-fsel:focus{border-color:var(--a1)}
+.date-mode-toggle{display:flex;background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.date-mode-btn{background:transparent;border:none;color:var(--text2);padding:6px 12px;font-size:.74rem;font-weight:600;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all .15s}
+.date-mode-btn.active{background:var(--a1);color:#fff}
+
+/* FILTERS BAR */
+.filters-bar{background:var(--bg2);border-bottom:1px solid var(--border);padding:10px 2rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.filter-label{font-size:.72rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.filter-sep{width:1px;height:20px;background:var(--border)}
+.reset-btn{background:transparent;border:1px solid var(--border);color:var(--text2);padding:6px 12px;border-radius:8px;font-size:.76rem;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all .2s;white-space:nowrap}
+.reset-btn:hover{background:var(--card2);border-color:var(--text3)}
+
+/* DROPDOWN CHECKBOX */
+.dd-wrap{position:relative;display:inline-block}
+.dd-btn{background:var(--card);border:1px solid var(--border);color:var(--text);padding:6px 28px 6px 10px;border-radius:8px;font-size:.78rem;font-family:'Plus Jakarta Sans',sans-serif;cursor:pointer;outline:none;transition:border-color .2s;min-width:140px;text-align:left;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd-btn::after{content:'▾';position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:.7rem;pointer-events:none}
+.dd-btn:focus,.dd-btn.open{border-color:var(--a1)}
+.dd-menu{display:none;position:absolute;top:calc(100% + 4px);left:0;background:var(--card2);border:1px solid var(--border);border-radius:10px;z-index:500;min-width:220px;max-height:300px;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.dd-menu.open{display:block}
+.dd-search{padding:8px 10px;border-bottom:1px solid var(--border)}
+.dd-search input{width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:5px 9px;border-radius:6px;font-size:.76rem;font-family:'Plus Jakarta Sans',sans-serif;outline:none}
+.dd-actions{display:flex;gap:6px;padding:6px 10px;border-bottom:1px solid var(--border)}
+.dd-act-btn{font-size:.7rem;padding:3px 8px;border-radius:5px;border:1px solid var(--border);background:var(--bg2);color:var(--text2);cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all .15s}
+.dd-act-btn:hover{background:var(--a1);color:#fff;border-color:var(--a1)}
+.dd-list{padding:4px 0}
+.dd-item{display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer;transition:background .12s;font-size:.78rem}
+.dd-item:hover{background:var(--border)}
+.dd-item input[type=checkbox]{accent-color:var(--a1);width:14px;height:14px;flex-shrink:0}
+.dd-empty{padding:12px;text-align:center;color:var(--text3);font-size:.76rem}
+
+/* simple select for single-value filters */
+select.fsel{background:var(--card);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-size:.78rem;font-family:'Plus Jakarta Sans',sans-serif;cursor:pointer;outline:none;transition:border-color .2s}
+select.fsel:focus{border-color:var(--a1)}
+
+/* MAIN */
+main{padding:1.5rem 2rem;max-width:1800px;margin:0 auto}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:1.5rem}
+.kpi-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+.kpi-card:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:14px 14px 0 0}
+.kpi-card.c1::before{background:linear-gradient(90deg,var(--a1),#60a5fa)}
+.kpi-card.c2::before{background:linear-gradient(90deg,var(--a2),#34d399)}
+.kpi-card.c3::before{background:linear-gradient(90deg,var(--a3),#fbbf24)}
+.kpi-card.c4::before{background:linear-gradient(90deg,var(--a5),#a78bfa)}
+.kpi-card.c5::before{background:linear-gradient(90deg,var(--a4),#f87171)}
+.kpi-icon{font-size:1.4rem;margin-bottom:8px}
+.kpi-label{font-size:.68rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.kpi-value{font-size:1.55rem;font-weight:800;letter-spacing:-.03em;font-family:'DM Mono',monospace}
+.kpi-card.c1 .kpi-value{color:#60a5fa}.kpi-card.c2 .kpi-value{color:#34d399}
+.kpi-card.c3 .kpi-value{color:#fbbf24}.kpi-card.c4 .kpi-value{color:#a78bfa}
+.kpi-card.c5 .kpi-value{color:#f87171}
+.kpi-unit{font-size:.68rem;color:var(--text3);margin-top:2px;font-family:'DM Mono',monospace}
+
+/* CHARTS */
+.charts-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:1.4rem}
+.charts-row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:1.4rem}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px}
+.chart-card.wide{grid-column:span 2}
+.chart-title{font-size:.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.chart-wrap{position:relative;height:220px}
+.chart-wrap-tall{position:relative;height:270px}
+
+/* TABLE */
+.table-section{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.table-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.table-header-left{display:flex;align-items:center;gap:10px}
+.table-title{font-size:.78rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.06em}
+.row-count{background:var(--card2);color:var(--text3);font-size:.7rem;font-family:'DM Mono',monospace;padding:3px 8px;border-radius:6px}
+.search-input{background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:7px 12px;border-radius:8px;font-size:.78rem;font-family:'Plus Jakarta Sans',sans-serif;width:200px;outline:none;transition:border-color .2s}
+.search-input:focus{border-color:var(--a1)}
+
+/* EXPORT BUTTON GROUP */
+.export-group{display:flex;gap:8px;align-items:center}
+.export-btn{color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:.76rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:'Plus Jakarta Sans',sans-serif;transition:all .2s}
+.export-btn.excel{background:linear-gradient(135deg,#059669,#10b981)}
+.export-btn.excel:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(16,185,129,.35)}
+.export-btn.csv{background:linear-gradient(135deg,#0284c7,#38bdf8)}
+.export-btn.csv:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(2,132,199,.35)}
+.export-btn.pdf{background:linear-gradient(135deg,#dc2626,#ef4444)}
+.export-btn.pdf:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(220,38,38,.35)}
+
+.table-wrap{overflow-x:auto;max-height:480px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:.78rem}
+thead{position:sticky;top:0;z-index:10}
+thead tr{background:var(--bg2)}
+th{padding:9px 13px;text-align:left;font-size:.68rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;cursor:pointer;user-select:none;border-bottom:1px solid var(--border);transition:color .2s}
+th:hover{color:var(--text)}
+th.sorted-asc::after{content:' ↑';color:var(--a1)}
+th.sorted-desc::after{content:' ↓';color:var(--a1)}
+tbody tr{border-bottom:1px solid rgba(31,45,74,.5);transition:background .15s}
+tbody tr:hover{background:var(--card2)}
+td{padding:8px 13px;white-space:nowrap}
+td.num{font-family:'DM Mono',monospace;text-align:right;font-size:.76rem}
+.badge-sm{display:inline-block;font-size:.65rem;font-weight:700;padding:2px 7px;border-radius:4px;letter-spacing:.04em}
+.p-pkg{background:rgba(59,130,246,.15);color:#60a5fa}
+.p-pkt{background:rgba(139,92,246,.15);color:#a78bfa}
+.p-pusri{background:rgba(16,185,129,.15);color:#34d399}
+.j-sub{background:rgba(245,158,11,.12);color:#fbbf24}
+.j-nonsub{background:rgba(100,116,139,.12);color:#94a3b8}
+.k-ton{background:rgba(59,130,246,.1);color:#60a5fa}
+.k-cair{background:rgba(16,185,129,.1);color:#34d399}
+.k-sack{background:rgba(139,92,246,.1);color:#a78bfa}
+.bar-cell{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.bar-mini{height:5px;border-radius:3px;min-width:2px}
+
+/* PAGINATION */
+.pagination{padding:11px 18px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.page-info{font-size:.72rem;color:var(--text3);font-family:'DM Mono',monospace}
+.page-btns{display:flex;gap:5px}
+.page-btn{background:var(--card2);border:1px solid var(--border);color:var(--text2);width:30px;height:30px;border-radius:6px;font-size:.76rem;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif;transition:all .15s}
+.page-btn:hover:not(:disabled){background:var(--a1);color:#fff;border-color:var(--a1)}
+.page-btn.active{background:var(--a1);color:#fff;border-color:var(--a1)}
+.page-btn:disabled{opacity:.35;cursor:default}
+
+/* SPLASH & MODAL */
+.splash{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.splash-box{background:var(--card);border:2px dashed var(--a1);border-radius:20px;padding:48px 40px;text-align:center;max-width:460px;width:90%}
+.splash-icon{margin-bottom:12px;display:flex;justify-content:center}
+.splash h2{font-size:1.4rem;font-weight:800}
+.splash p{color:var(--text3);font-size:.9rem;text-align:center;max-width:380px;line-height:1.6}
+.pick-btn{background:linear-gradient(135deg,var(--a1),#6366f1);color:#fff;border:none;border-radius:10px;padding:12px 28px;font-size:.9rem;font-weight:700;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all .2s;margin-top:8px}
+.pick-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(59,130,246,.4)}
+.or-text{color:var(--text3);font-size:.8rem;margin:10px 0}
+.use-sample-btn{background:transparent;border:1px solid var(--border);color:var(--text2);border-radius:8px;padding:8px 18px;font-size:.78rem;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;transition:all .2s}
+.use-sample-btn:hover{background:var(--card2)}
+.upload-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:300;align-items:center;justify-content:center}
+.upload-modal.open{display:flex}
+.upload-box{background:var(--card);border:2px dashed var(--a1);border-radius:20px;padding:40px;text-align:center;max-width:440px;width:90%}
+.upload-box h3{font-size:1.1rem;font-weight:700;margin-bottom:8px}
+.upload-box p{color:var(--text3);font-size:.82rem;margin-bottom:18px;line-height:1.6}
+.cancel-btn{background:transparent;border:1px solid var(--border);color:var(--text3);border-radius:8px;padding:8px 18px;font-size:.8rem;cursor:pointer;font-family:'Plus Jakarta Sans',sans-serif;margin-top:10px}
+
+/* LEGEND */
+.legend-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:1.2rem;font-size:.75rem;color:var(--text3)}
+.legend-item{display:flex;align-items:center;gap:5px}
+
+/* TRANSITIONS */
+header,main,.filters-bar,.kpi-card,.chart-card,.table-section,.table-header,
+.table-wrap,thead tr,.dd-menu,.dd-btn,.search-input,.splash,.splash-box,
+select.fsel,.upload-modal .upload-box{transition:background .3s,border-color .3s,color .3s,box-shadow .3s}
+
+/* LIGHT MODE overrides for specific hard-coded colors */
+html[data-theme="light"] .htitle{color:#0f172a}
+html[data-theme="light"] .hsub{color:#64748b}
+html[data-theme="light"] .badge{background:rgba(37,99,235,.1);border-color:rgba(37,99,235,.3);color:#1d4ed8}
+html[data-theme="light"] .kpi-card{box-shadow:0 2px 12px rgba(0,0,0,.06)}
+html[data-theme="light"] .chart-card{box-shadow:0 2px 8px rgba(0,0,0,.05)}
+html[data-theme="light"] .dd-btn{background:var(--card);color:var(--text)}
+html[data-theme="light"] .dd-menu{background:var(--card2);box-shadow:0 8px 32px rgba(0,0,0,.12)}
+html[data-theme="light"] .dd-item:hover{background:#f1f5f9}
+html[data-theme="light"] .dd-search input{background:#f8fafc;color:var(--text)}
+html[data-theme="light"] .dd-act-btn{background:#f1f5f9;color:#334155}
+html[data-theme="light"] .dd-act-btn:hover{background:var(--a1);color:#fff}
+html[data-theme="light"] .reset-btn{color:#334155}
+html[data-theme="light"] .reset-btn:hover{background:#f1f5f9}
+html[data-theme="light"] select.fsel{background:#fff;color:#0f172a}
+html[data-theme="light"] .search-input{background:#f8fafc;color:#0f172a}
+html[data-theme="light"] tbody tr:hover{background:#f8fafc}
+html[data-theme="light"] thead tr{background:#f1f5f9}
+html[data-theme="light"] th{color:#475569}
+html[data-theme="light"] td{color:#1e293b}
+html[data-theme="light"] .page-btn{background:#f1f5f9;color:#334155;border-color:#e2e8f0}
+html[data-theme="light"] .page-btn.active{background:var(--a1);color:#fff}
+html[data-theme="light"] .p-pkg{background:rgba(37,99,235,.1);color:#1d4ed8}
+html[data-theme="light"] .p-pkt{background:rgba(109,40,217,.1);color:#6d28d9}
+html[data-theme="light"] .p-pusri{background:rgba(5,150,105,.1);color:#047857}
+html[data-theme="light"] .j-sub{background:rgba(217,119,6,.1);color:#b45309}
+html[data-theme="light"] .j-nonsub{background:rgba(100,116,139,.1);color:#475569}
+html[data-theme="light"] .k-ton{background:rgba(37,99,235,.08);color:#1d4ed8}
+html[data-theme="light"] .k-cair{background:rgba(5,150,105,.08);color:#047857}
+html[data-theme="light"] .k-sack{background:rgba(109,40,217,.08);color:#6d28d9}
+html[data-theme="light"] .splash{background:var(--bg)}
+html[data-theme="light"] .splash-box{background:#fff;border-color:var(--a1)}
+html[data-theme="light"] .upload-modal .upload-box{background:#fff}
+html[data-theme="light"] code{color:#64748b}
+html[data-theme="light"] .filter-label{color:#475569}
+html[data-theme="light"] .filter-sep{background:#e2e8f0}
+html[data-theme="light"] .kpi-card.c1 .kpi-value{color:#1d4ed8}
+html[data-theme="light"] .kpi-card.c2 .kpi-value{color:#047857}
+html[data-theme="light"] .kpi-card.c3 .kpi-value{color:#b45309}
+html[data-theme="light"] .kpi-card.c4 .kpi-value{color:#6d28d9}
+html[data-theme="light"] .kpi-card.c5 .kpi-value{color:#dc2626}
+html[data-theme="light"] .kpi-label{color:#64748b}
+html[data-theme="light"] .kpi-unit{color:#94a3b8}
+html[data-theme="light"] .chart-title{color:#334155}
+html[data-theme="light"] .table-title{color:#334155}
+html[data-theme="light"] .row-count{background:#f1f5f9;color:#64748b}
+html[data-theme="light"] .legend-row{color:#64748b}
+html[data-theme="light"] #pageInfo{color:#64748b}
+html[data-theme="light"] td.num{color:#1e293b}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text3)}
+
+/* PDF PRINT */
+@media print{
+  .splash,.upload-modal,.filters-bar header,.upload-btn,.reset-btn,.export-group,
+  .dd-menu,.page-btns,.pagination,.charts-row,.charts-row2,.kpi-grid,.legend-row{display:none!important}
+  body{background:#fff!important;color:#000!important;font-size:11px}
+  .table-section{border:1px solid #ccc;border-radius:0}
+  .table-header{background:#f3f4f6!important}
+  .table-title,.row-count{color:#111!important}
+  thead tr{background:#1e40af!important}
+  th{color:#fff!important;font-size:9px;padding:6px 8px}
+  td{color:#111!important;border-bottom:1px solid #e5e7eb!important;padding:5px 8px}
+  td.num{font-size:9px}
+  tbody tr:nth-child(even) td{background:#f9fafb!important}
+  .badge-sm{border:1px solid #999!important}
+  .table-wrap{max-height:none!important;overflow:visible!important}
+  main{padding:0!important}
+}
+
+@media(max-width:1200px){.kpi-grid{grid-template-columns:repeat(3,1fr)}.charts-row{grid-template-columns:1fr 1fr}.chart-card.wide{grid-column:span 2}}
+@media(max-width:768px){header,main,.filters-bar{padding-left:1rem;padding-right:1rem}.kpi-grid{grid-template-columns:repeat(2,1fr)}.charts-row,.charts-row2{grid-template-columns:1fr}.chart-card.wide{grid-column:span 1}.search-input{width:150px}}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div class="splash" id="splash">
+  <div class="splash-box">
+    <div class="splash-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 130" width="100" height="130" style="display:block">
+        <defs>
+          <radialGradient id="s-gG" cx="36%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#8AE63C"/><stop offset="50%" stop-color="#38C020"/><stop offset="100%" stop-color="#157810"/>
+          </radialGradient>
+          <radialGradient id="s-gB" cx="33%" cy="27%" r="65%">
+            <stop offset="0%" stop-color="#7AD4FA"/><stop offset="50%" stop-color="#38A8E8"/><stop offset="100%" stop-color="#0F68C0"/>
+          </radialGradient>
+          <radialGradient id="s-gY" cx="28%" cy="25%" r="65%">
+            <stop offset="0%" stop-color="#FFEC5A"/><stop offset="50%" stop-color="#FFC000"/><stop offset="100%" stop-color="#DC8A00"/>
+          </radialGradient>
+          <radialGradient id="s-gO" cx="33%" cy="25%" r="65%">
+            <stop offset="0%" stop-color="#FFBF50"/><stop offset="50%" stop-color="#FF9000"/><stop offset="100%" stop-color="#D05800"/>
+          </radialGradient>
+          <linearGradient id="s-gR" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFB040"/><stop offset="100%" stop-color="#D86000"/>
+          </linearGradient>
+        </defs>
+        <line x1="50" y1="62" x2="46" y2="42" stroke="#38A8E8" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="44" y1="24" x2="57" y2="11" stroke="#D86000" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="33" y1="72" x2="16" y2="68" stroke="#DC9000" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="50" y1="97" x2="51" y2="112" stroke="#D86000" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="63" cy="7" r="8.5" fill="none" stroke="url(#s-gR)" stroke-width="4.5"/>
+        <circle cx="46" cy="30" r="16" fill="url(#s-gB)"/>
+        <circle cx="9" cy="67" r="12" fill="url(#s-gY)"/>
+        <circle cx="50" cy="80" r="26" fill="url(#s-gG)"/>
+        <circle cx="52" cy="122" r="14" fill="url(#s-gO)"/>
+      </svg>
+    </div>
+    <h2>Dashboard Stok Pupuk</h2>
+    <p>Hubungkan ke <strong>Google Sheets</strong> untuk update otomatis, atau upload file Excel untuk analisis cepat.</p><br>
+    <button class="pick-btn" onclick="openCfg()" style="background:linear-gradient(135deg,#10b981,#059669)">🔗 Hubungkan Google Sheets</button>
+    <div class="or-text">— atau —</div>
+    <button class="pick-btn" onclick="document.getElementById('fileInputSplash').click()">📂 Upload File Excel</button>
+    <input type="file" id="fileInputSplash" accept=".xlsx,.xls,.csv" onchange="handleFile(event,'splash')" style="display:none">
+    <div class="or-text">— atau —</div>
+    <button class="use-sample-btn" onclick="loadSampleData()">Gunakan Data Contoh</button>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="hlogo">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 130" width="37" height="48" style="display:block">
+        <defs>
+          <radialGradient id="h-gG" cx="36%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#8AE63C"/><stop offset="50%" stop-color="#38C020"/><stop offset="100%" stop-color="#157810"/>
+          </radialGradient>
+          <radialGradient id="h-gB" cx="33%" cy="27%" r="65%">
+            <stop offset="0%" stop-color="#7AD4FA"/><stop offset="50%" stop-color="#38A8E8"/><stop offset="100%" stop-color="#0F68C0"/>
+          </radialGradient>
+          <radialGradient id="h-gY" cx="28%" cy="25%" r="65%">
+            <stop offset="0%" stop-color="#FFEC5A"/><stop offset="50%" stop-color="#FFC000"/><stop offset="100%" stop-color="#DC8A00"/>
+          </radialGradient>
+          <radialGradient id="h-gO" cx="33%" cy="25%" r="65%">
+            <stop offset="0%" stop-color="#FFBF50"/><stop offset="50%" stop-color="#FF9000"/><stop offset="100%" stop-color="#D05800"/>
+          </radialGradient>
+          <linearGradient id="h-gR" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFB040"/><stop offset="100%" stop-color="#D86000"/>
+          </linearGradient>
+        </defs>
+        <line x1="50" y1="62" x2="46" y2="42" stroke="#38A8E8" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="44" y1="24" x2="57" y2="11" stroke="#D86000" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="33" y1="72" x2="16" y2="68" stroke="#DC9000" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="50" y1="97" x2="51" y2="112" stroke="#D86000" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="63" cy="7" r="8.5" fill="none" stroke="url(#h-gR)" stroke-width="4.5"/>
+        <circle cx="46" cy="30" r="16" fill="url(#h-gB)"/>
+        <circle cx="9" cy="67" r="12" fill="url(#h-gY)"/>
+        <circle cx="50" cy="80" r="26" fill="url(#h-gG)"/>
+        <circle cx="52" cy="122" r="14" fill="url(#h-gO)"/>
+      </svg>
+    </div>
+    <div style="width:1px;height:32px;background:var(--border);margin:0 6px"></div>
+    <div><div class="htitle">Dashboard Stok Pupuk</div><div class="hsub">Wilayah Lampung &amp; Bengkulu</div></div>
+    <div style="width:1px;height:32px;background:var(--border);margin:0 6px"></div>
+    <div class="page-tabs">
+      <button class="page-tab-btn active" id="pageTabStok" onclick="switchPage('stok')">📦 Laporan Stok</button>
+      <button class="page-tab-btn" id="pageTabMutasi" onclick="switchPage('mutasi')">📊 Laporan Mutasi Harian</button>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span class="sync-status sync-loading" id="syncStatus" style="display:none"></span>
+    <span class="badge" id="dataDateBadge">–</span>
+    <button class="refresh-btn" id="refreshBtn" onclick="fetchFromSheets()" title="Ambil data terbaru dari Google Sheets">🔄 Refresh Data</button>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Ganti Mode Terang/Gelap">🌙</button>
+    <button class="upload-btn" onclick="showUploadModal()" title="Upload file Excel / Konfigurasi Google Sheets">⚙ Sumber Data</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(event,'header')" style="display:none">
+  </div>
+</header>
+
+<!-- ═══════════ HALAMAN: LAPORAN STOK ═══════════ -->
+<div class="page-content active" id="page-stok">
+
+<!-- FILTERS -->
+<div class="filters-bar">
+  <span class="filter-label">Tanggal:</span>
+  <div class="date-filter-group">
+    <select class="date-fsel" id="fStokTanggal" onchange="onStokDateChange()">
+      <option value="">— Memuat tanggal —</option>
+    </select>
+  </div>
+
+  <div class="filter-sep"></div>
+  <span class="filter-label">Filter:</span>
+  <select class="fsel" id="fProvinsi" onchange="applyFilters()"><option value="">Semua Provinsi</option></select>
+  <select class="fsel" id="fProdusen" onchange="applyFilters()"><option value="">Semua Produsen</option></select>
+
+  <div class="filter-sep"></div>
+  <span class="filter-label">Gudang:</span>
+  <div class="dd-wrap" id="ddWrapGudang">
+    <button class="dd-btn" id="ddBtnGudang" onclick="toggleDD('Gudang')">Semua Gudang</button>
+    <div class="dd-menu" id="ddMenuGudang">
+      <div class="dd-search"><input type="text" placeholder="Cari gudang..." oninput="searchDD('Gudang',this.value)" id="ddSearchGudang"></div>
+      <div class="dd-actions">
+        <button class="dd-act-btn" onclick="selectAllDD('Gudang')">Pilih Semua</button>
+        <button class="dd-act-btn" onclick="clearDD('Gudang')">Hapus Semua</button>
+      </div>
+      <div class="dd-list" id="ddListGudang"></div>
+    </div>
+  </div>
+
+  <div class="filter-sep"></div>
+  <span class="filter-label">Material:</span>
+  <div class="dd-wrap" id="ddWrapMaterial">
+    <button class="dd-btn" id="ddBtnMaterial" onclick="toggleDD('Material')">Semua Material</button>
+    <div class="dd-menu" id="ddMenuMaterial">
+      <div class="dd-search"><input type="text" placeholder="Cari material..." oninput="searchDD('Material',this.value)" id="ddSearchMaterial"></div>
+      <div class="dd-actions">
+        <button class="dd-act-btn" onclick="selectAllDD('Material')">Pilih Semua</button>
+        <button class="dd-act-btn" onclick="clearDD('Material')">Hapus Semua</button>
+      </div>
+      <div class="dd-list" id="ddListMaterial"></div>
+    </div>
+  </div>
+
+  <div class="filter-sep"></div>
+  <select class="fsel" id="fJenis" onchange="applyFilters()">
+    <option value="">Subsidi + Non-Subsidi</option>
+    <option value="Subsidi">Subsidi</option>
+    <option value="Non-Subsidi">Non-Subsidi</option>
+  </select>
+  <select class="fsel" id="fKategori" onchange="applyFilters()">
+    <option value="">Semua Kategori</option>
+    <option value="Pupuk (TON)">Pupuk Padat (TON)</option>
+    <option value="Pupuk Cair">Pupuk Cair (Liter)</option>
+    <option value="Kantong/Sack">Kantong / Sack</option>
+  </select>
+  <button class="reset-btn" onclick="resetFilters()">↺ Reset Filter</button>
+</div>
+
+<!-- MAIN -->
+<main>
+  <!-- KPI -->
+  <div class="kpi-grid">
+    <div class="kpi-card c1"><div class="kpi-icon">📦</div><div class="kpi-label">Total Stok Fisik</div><div class="kpi-value" id="kpiStok">–</div><div class="kpi-unit">TON</div></div>
+    <div class="kpi-card c2"><div class="kpi-icon">🚛</div><div class="kpi-label">Total Intransit</div><div class="kpi-value" id="kpiIntransit">–</div><div class="kpi-unit">TON</div></div>
+    <div class="kpi-card c3"><div class="kpi-icon">📋</div><div class="kpi-label">Total Sisa STO</div><div class="kpi-value" id="kpiSTO">–</div><div class="kpi-unit">TON</div></div>
+    <div class="kpi-card c4"><div class="kpi-icon">🧾</div><div class="kpi-label">Total Sisa SO</div><div class="kpi-value" id="kpiSO">–</div><div class="kpi-unit">TON</div></div>
+    <div class="kpi-card c5">
+      <div class="kpi-icon">📊</div>
+      <div class="kpi-label">Akumulasi Stok</div>
+      <div class="kpi-value" id="kpiAkum">–</div>
+      <div class="kpi-unit" style="font-size:.6rem;line-height:1.3">(Fisik+Intransit+STO)−SO</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="charts-row">
+    <div class="chart-card wide"><div class="chart-title"><span>📊</span> Stok Fisik per Gudang (Top 12)</div><div class="chart-wrap"><canvas id="chartGudang"></canvas></div></div>
+    <div class="chart-card"><div class="chart-title"><span>🥧</span> Proporsi per Produsen</div><div class="chart-wrap"><canvas id="chartProdusen"></canvas></div></div>
+  </div>
+
+  <!-- CHARTS ROW 2 -->
+  <div class="charts-row2">
+    <div class="chart-card"><div class="chart-title"><span>🌿</span> Stok Fisik per Material (TON, Top 10)</div><div class="chart-wrap-tall"><canvas id="chartMaterial"></canvas></div></div>
+    <div class="chart-card"><div class="chart-title"><span>⚖️</span> Stok Fisik vs Intransit vs Sisa STO (Top 10 Gudang)</div><div class="chart-wrap-tall"><canvas id="chartCompare"></canvas></div></div>
+  </div>
+
+  <!-- TREND CHART (Historis) -->
+  <div class="charts-row" style="margin-top:18px">
+    <div class="chart-card wide" style="flex:1">
+      <div class="chart-title"><span>📈</span> Tren Stok Harian <span style="font-size:.7rem;font-weight:500;color:var(--text3);margin-left:6px" id="trendStokRange">(memuat...)</span></div>
+      <div class="chart-wrap"><canvas id="chartTrendStok"></canvas></div>
+    </div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend-row">
+    <span style="font-weight:600;color:var(--text2)">UoM:</span>
+    <span class="legend-item"><span class="badge-sm k-ton">TON</span> Pupuk Padat</span>
+    <span class="legend-item"><span class="badge-sm k-cair">Liter (L)</span> Pupuk Cair</span>
+    <span class="legend-item"><span class="badge-sm k-sack">EA / SHT / KG</span> Kantong / Sack</span>
+    <span style="margin-left:12px;font-weight:600;color:var(--text2)">Jenis:</span>
+    <span class="legend-item"><span class="badge-sm j-sub">Subsidi</span></span>
+    <span class="legend-item"><span class="badge-sm j-nonsub">Non-Subsidi</span></span>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-section">
+    <div class="table-header">
+      <div class="table-header-left">
+        <span class="table-title">📋 Detail Data Stok</span>
+        <span class="row-count" id="rowCount">0 baris</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <input class="search-input" type="text" id="searchInput" placeholder="🔍 Cari gudang, material..." oninput="applyFilters()">
+        <div class="export-group">
+          <button class="export-btn excel" onclick="exportExcel()">⬇ Excel</button>
+          <button class="export-btn csv" onclick="exportCSV()">⬇ CSV</button>
+          <button class="export-btn pdf" onclick="exportPDF()">🖨 PDF</button>
+        </div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="dataTable">
+        <thead><tr>
+          <th onclick="sortTable('Nama Gudang')">Gudang</th>
+          <th onclick="sortTable('Plant')">Plant</th>
+          <th onclick="sortTable('Produsen')">Produsen</th>
+          <th onclick="sortTable('Jenis')">Jenis</th>
+          <th onclick="sortTable('Material Description')">Material</th>
+          <th onclick="sortTable('UoM')">UoM</th>
+          <th onclick="sortTable('Unrestricted')">Stok Fisik</th>
+          <th onclick="sortTable('Intransit')">Intransit</th>
+          <th onclick="sortTable('Sisa STO')">Sisa STO</th>
+          <th onclick="sortTable('Sisa SO')">Sisa SO</th>
+        </tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span class="page-info" id="pageInfo"></span>
+      <div class="page-btns" id="pageBtns"></div>
+    </div>
+  </div>
+</main>
+
+</div>
+<!-- ═══════════ /HALAMAN: LAPORAN STOK ═══════════ -->
+
+
+<!-- ═══════════ HALAMAN: LAPORAN MUTASI HARIAN (IN/OUT) ═══════════ -->
+<div class="page-content" id="page-mutasi">
+
+<!-- FILTERS MUTASI -->
+<div class="filters-bar">
+  <span class="filter-label">Mode:</span>
+  <div class="date-mode-toggle">
+    <button class="date-mode-btn active" id="mutasiModeHarian" onclick="setMutasiMode('date')">Harian</button>
+    <button class="date-mode-btn" id="mutasiModeBulanan" onclick="setMutasiMode('month')">Bulanan</button>
+    <button class="date-mode-btn" id="mutasiModeRange" onclick="setMutasiMode('range')">Rentang</button>
+  </div>
+
+  <div class="filter-sep"></div>
+
+  <div id="mutasiDateControls" class="date-filter-group">
+    <select class="date-fsel" id="fMutasiTanggal" onchange="onMutasiFilterChange()">
+      <option value="">— Memuat tanggal —</option>
+    </select>
+  </div>
+
+  <div class="filter-sep"></div>
+  <span class="filter-label">Filter:</span>
+  <select class="fsel" id="fMutasiProvinsi" onchange="applyMutasiFilters()"><option value="">Semua Provinsi</option></select>
+  <select class="fsel" id="fMutasiProdusen" onchange="applyMutasiFilters()"><option value="">Semua Produsen</option></select>
+
+  <div class="filter-sep"></div>
+  <div class="dd-wrap" id="ddWrapMGudang">
+    <button class="dd-btn" id="ddBtnMGudang" onclick="toggleDD('MGudang')">Semua Gudang</button>
+    <div class="dd-menu" id="ddMenuMGudang">
+      <div class="dd-search"><input type="text" placeholder="Cari gudang..." oninput="searchDD('MGudang',this.value)" id="ddSearchMGudang"></div>
+      <div class="dd-actions">
+        <button class="dd-act-btn" onclick="selectAllDD('MGudang')">Pilih Semua</button>
+        <button class="dd-act-btn" onclick="clearDD('MGudang')">Hapus Semua</button>
+      </div>
+      <div class="dd-list" id="ddListMGudang"></div>
+    </div>
+  </div>
+
+  <div class="filter-sep"></div>
+  <div class="dd-wrap" id="ddWrapMMaterial">
+    <button class="dd-btn" id="ddBtnMMaterial" onclick="toggleDD('MMaterial')">Semua Material</button>
+    <div class="dd-menu" id="ddMenuMMaterial">
+      <div class="dd-search"><input type="text" placeholder="Cari material..." oninput="searchDD('MMaterial',this.value)" id="ddSearchMMaterial"></div>
+      <div class="dd-actions">
+        <button class="dd-act-btn" onclick="selectAllDD('MMaterial')">Pilih Semua</button>
+        <button class="dd-act-btn" onclick="clearDD('MMaterial')">Hapus Semua</button>
+      </div>
+      <div class="dd-list" id="ddListMMaterial"></div>
+    </div>
+  </div>
+
+  <button class="reset-btn" onclick="resetMutasiFilters()">↺ Reset Filter</button>
+  <button class="refresh-btn" onclick="fetchMutasiFromSheets()" id="mutasiRefreshBtn" style="margin-left:auto">🔄 Refresh Mutasi</button>
+</div>
+
+<main>
+  <!-- KPI MUTASI -->
+  <div class="kpi-grid">
+    <div class="kpi-card c2"><div class="kpi-icon">📥</div><div class="kpi-label">Total IN</div><div class="kpi-value" id="kpiMIn">–</div><div class="kpi-unit">TON</div></div>
+    <div class="kpi-card c4"><div class="kpi-icon">📤</div><div class="kpi-label">Total OUT</div><div class="kpi-value" id="kpiMOut">–</div><div class="kpi-unit">TON</div></div>
+    <div class="kpi-card c1"><div class="kpi-icon">⚖️</div><div class="kpi-label">Net (IN−OUT)</div><div class="kpi-value" id="kpiMNet">–</div><div class="kpi-unit">TON</div></div>
+    <div class="kpi-card c3"><div class="kpi-icon">📊</div><div class="kpi-label">Rasio IN/OUT</div><div class="kpi-value" id="kpiMRasio">–</div><div class="kpi-unit">&nbsp;</div></div>
+    <div class="kpi-card c5"><div class="kpi-icon">🏭</div><div class="kpi-label">Gudang Aktif</div><div class="kpi-value" id="kpiMGudang">–</div><div class="kpi-unit">lokasi</div></div>
+  </div>
+
+  <!-- TREND CHART -->
+  <div class="charts-row" style="margin-bottom:18px">
+    <div class="chart-card wide" style="flex:1">
+      <div class="chart-title"><span>📈</span> Tren IN &amp; OUT</div>
+      <div class="chart-wrap"><canvas id="chartMTrend"></canvas></div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="charts-row2">
+    <div class="chart-card"><div class="chart-title"><span>🏆</span> Top 10 Gudang (Total Mutasi)</div><div class="chart-wrap-tall"><canvas id="chartMGudang"></canvas></div></div>
+    <div class="chart-card"><div class="chart-title"><span>🌿</span> Top 10 Material (Total Mutasi)</div><div class="chart-wrap-tall"><canvas id="chartMMaterial"></canvas></div></div>
+  </div>
+
+  <!-- TABLE PIVOT -->
+  <div class="table-section" style="margin-top:18px">
+    <div class="table-header">
+      <div class="table-header-left">
+        <span class="table-title">📋 Detail Mutasi (Plant × Material)</span>
+        <span class="row-count" id="mRowCount">0 baris</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <input class="search-input" type="text" id="mSearchInput" placeholder="🔍 Cari gudang, material..." oninput="applyMutasiFilters()">
+        <div class="export-group">
+          <button class="export-btn excel" onclick="exportMutasiExcel()">⬇ Excel</button>
+        </div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="mDataTable">
+        <thead><tr>
+          <th onclick="sortMutasiTable('Tanggal')">Tanggal</th>
+          <th onclick="sortMutasiTable('Nama Gudang')">Gudang</th>
+          <th onclick="sortMutasiTable('Plant')">Plant</th>
+          <th onclick="sortMutasiTable('Produsen')">Produsen</th>
+          <th onclick="sortMutasiTable('Material Description')">Material</th>
+          <th onclick="sortMutasiTable('Total IN')">IN</th>
+          <th onclick="sortMutasiTable('Total OUT')">OUT</th>
+          <th onclick="sortMutasiTable('Selisih')">Selisih</th>
+        </tr></thead>
+        <tbody id="mTableBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span class="page-info" id="mPageInfo"></span>
+      <div class="page-btns" id="mPageBtns"></div>
+    </div>
+  </div>
+</main>
+
+</div>
+<!-- ═══════════ /HALAMAN: LAPORAN MUTASI HARIAN ═══════════ -->
+
+
+<!-- CONFIG PANEL (Google Sheets) -->
+<div class="cfg-panel" id="cfgPanel">
+  <div class="cfg-box">
+    <h3>⚙ Konfigurasi Sumber Data</h3>
+    <p>Masukkan URL Google Apps Script yang sudah di-deploy sebagai Web App. Data akan diambil langsung dari Google Sheets saat tombol <strong>🔄 Refresh Data</strong> diklik.</p>
+    <div class="cfg-label">Google Apps Script Web App URL</div>
+    <input class="cfg-input" id="cfgUrl" type="text" placeholder="https://script.google.com/macros/s/AKfyc.../exec" value="" spellcheck="false"/>
+    <div class="cfg-label" style="margin-top:4px">Nama / Label Sumber Data <span style="color:var(--text3);font-weight:400">(opsional)</span></div>
+    <input class="cfg-input" id="cfgLabel" type="text" placeholder="cth: Rekap Stok Mei 2026"/>
+    <div class="cfg-btns">
+      <button class="cfg-cancel-btn" onclick="closeCfg()">Batal</button>
+      <button class="cfg-test-btn" onclick="testConnection()">🔗 Test Koneksi</button>
+      <button class="cfg-save-btn" onclick="saveCfg()">💾 Simpan & Refresh</button>
+    </div>
+    <div class="cfg-result" id="cfgResult"></div>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="upload-modal" id="uploadModal">
+  <div class="upload-box">
+    <div style="font-size:2.5rem;margin-bottom:10px">📂</div>
+    <h3>Ganti Data</h3>
+    <p>Upload file Excel (.xlsx / .xls) atau CSV baru.<br>Pastikan kolom sesuai template.</p>
+    <button class="pick-btn" onclick="document.getElementById('fileInput').click()">Pilih File</button><br>
+    <button class="cancel-btn" onclick="hideUploadModal()">Batal</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let allData=[],filteredData=[],sortKey='Unrestricted',sortDir='desc',currentPage=1;
+const PAGE_SIZE=20;
+let charts={};
+
+// State halaman & histori tanggal
+let currentPageView='stok';            // 'stok' | 'mutasi'
+let stokAvailableDates=[];             // daftar tanggal tersedia utk Laporan Stok
+let selectedStokDate='';               // tanggal terpilih saat ini (kosong = terbaru)
+
+// Mutasi (IN/OUT)
+let mutasiRawData=[];                  // semua baris MUTASI IN OUT hasil fetch (sebelum filter)
+let mutasiFilteredData=[];             // hasil setelah applyMutasiFilters
+let mutasiAvailableDates=[];
+let mutasiMode='date';                 // 'date' | 'month' | 'range'
+let mSortKey='Tanggal', mSortDir='desc', mCurrentPage=1;
+const mDDSelected={MGudang:new Set(),MMaterial:new Set()};
+const mDDAllItems={MGudang:[],MMaterial:[]};
+// Multi-select state
+const ddSelected={Gudang:new Set(),Material:new Set()};
+const ddAllItems={Gudang:[],Material:[]};
+
+// ═══════════════════════════════════════════════════════
+// GOOGLE SHEETS INTEGRATION CONFIG
+// ═══════════════════════════════════════════════════════
+// ▼▼▼ URL APPS SCRIPT (sudah dikonfigurasi) ▼▼▼
+const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwF6yqy6dY6EOYhCjmxgoYN_Ex5Xgj_24_dzDAQxdrEj5KD7Fszmaicw6m2uLmSXKfACQ/exec';
+let SHEETS_URL = localStorage.getItem('sheetsUrl') || DEFAULT_SHEETS_URL;
+let SHEETS_LABEL = localStorage.getItem('sheetsLabel') || 'Data Rekap Stok Pupuk';
+// ▲▲▲ ─────────────────────────────────────── ▲▲▲
+
+function setSyncStatus(type, msg){
+  const el=document.getElementById('syncStatus');
+  el.style.display=''; el.className='sync-status sync-'+type; el.textContent=msg;
+  if(type==='ok') setTimeout(()=>{el.style.display='none'},4000);
+}
+
+// Ambil daftar tanggal yang tersedia di sheet "rekap" (utk dropdown Laporan Stok)
+async function fetchStokDates(){
+  try{
+    const res=await fetch(SHEETS_URL+'?sheet=rekap&dates=true&t='+Date.now());
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const json=await res.json();
+    stokAvailableDates = (json && json.success && Array.isArray(json.dates)) ? json.dates : [];
+  }catch(err){
+    stokAvailableDates = [];
+  }
+  renderStokDateOptions();
+}
+
+function renderStokDateOptions(){
+  const sel=document.getElementById('fStokTanggal');
+  if(!sel) return;
+  if(!stokAvailableDates.length){
+    sel.innerHTML='<option value="">Tanggal terbaru</option>';
+    return;
+  }
+  sel.innerHTML = stokAvailableDates.map((d,i)=>
+    `<option value="${d}">${formatTglIndo(d)}${i===0?' (terbaru)':''}</option>`
+  ).join('');
+  // pilih tanggal yang sedang aktif (atau tanggal terbaru/index 0 jika belum ada pilihan)
+  sel.value = selectedStokDate || stokAvailableDates[0];
+}
+
+function formatTglIndo(iso){
+  if(!iso) return '—';
+  const bln=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const [y,m,d]=iso.split('-').map(Number);
+  if(!y||!m||!d) return iso;
+  return `${d} ${bln[m-1]} ${y}`;
+}
+
+function onStokDateChange(){
+  selectedStokDate = document.getElementById('fStokTanggal').value;
+  fetchFromSheets();
+}
+
+async function fetchFromSheets(){
+  if(!SHEETS_URL){
+    openCfg(); return;
+  }
+  const btn=document.getElementById('refreshBtn');
+  btn.disabled=true;
+  btn.innerHTML='<span class="spin">🔄</span> Mengambil data...';
+  setSyncStatus('loading','⏳ Menghubungi Sheets...');
+  try{
+    // Ambil daftar tanggal dulu (sekali saja per refresh) supaya dropdown selalu sinkron
+    await fetchStokDates();
+
+    const dateParam = selectedStokDate ? `&date=${selectedStokDate}` : '&latest=true';
+    const res=await fetch(SHEETS_URL+'?sheet=rekap'+dateParam+'&t='+Date.now());
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const json=await res.json();
+    // Support both {data:[]} and flat array []
+    const rows=Array.isArray(json)?json:(json.data||json.values||json);
+    if(!Array.isArray(rows)||rows.length===0) throw new Error('Data kosong atau format tidak dikenali');
+    allData=rows.map(enrichRow);
+    const label=SHEETS_LABEL||json.sheetName||'Google Sheets';
+    const ts=json.updated?new Date(json.updated).toLocaleString('id-ID'):'–';
+    const tglLabel = allData[0] && allData[0].Tanggal ? ` · ${formatTglIndo(allData[0].Tanggal)}` : '';
+    document.getElementById('dataDateBadge').textContent=label+tglLabel;
+    setSyncStatus('ok','✅ Update: '+ts);
+    hideSplash();
+    populateFilters(); resetFilters();
+    renderStokDateOptions();
+  }catch(err){
+    setSyncStatus('err','❌ '+err.message);
+    alert('Gagal mengambil data dari Google Sheets:\n'+err.message+'\n\nPastikan URL Apps Script benar dan sudah di-deploy sebagai Web App.');
+  }finally{
+    btn.disabled=false; btn.innerHTML='🔄 Refresh Data';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// PAGE SWITCHER (Laporan Stok ↔ Laporan Mutasi Harian)
+// ═══════════════════════════════════════════════════════
+function switchPage(page){
+  if(page===currentPageView) return;
+  currentPageView=page;
+  document.getElementById('page-stok').classList.toggle('active', page==='stok');
+  document.getElementById('page-mutasi').classList.toggle('active', page==='mutasi');
+  document.getElementById('pageTabStok').classList.toggle('active', page==='stok');
+  document.getElementById('pageTabMutasi').classList.toggle('active', page==='mutasi');
+
+  if(page==='mutasi' && mutasiRawData.length===0){
+    fetchMutasiFromSheets();
+  }
+}
+
+// Config panel
+function openCfg(){
+  document.getElementById('cfgUrl').value=SHEETS_URL||DEFAULT_SHEETS_URL;
+  document.getElementById('cfgLabel').value=SHEETS_LABEL;
+  document.getElementById('cfgResult').className='cfg-result';
+  document.getElementById('cfgPanel').classList.add('open');
+}
+function closeCfg(){ document.getElementById('cfgPanel').classList.remove('open'); }
+function saveCfg(){
+  const url=document.getElementById('cfgUrl').value.trim();
+  const label=document.getElementById('cfgLabel').value.trim();
+  if(!url){alert('URL tidak boleh kosong!');return;}
+  SHEETS_URL=url; SHEETS_LABEL=label;
+  localStorage.setItem('sheetsUrl',url);
+  localStorage.setItem('sheetsLabel',label);
+  closeCfg(); hideUploadModal();
+  fetchFromSheets();
+}
+async function testConnection(){
+  const url=document.getElementById('cfgUrl').value.trim();
+  const res=document.getElementById('cfgResult');
+  if(!url){res.className='cfg-result err';res.textContent='⚠️ URL tidak boleh kosong';return;}
+  res.className='cfg-result ok'; res.textContent='⏳ Menghubungi server...';
+  try{
+    const r=await fetch(url+'?t='+Date.now());
+    if(!r.ok) throw new Error('HTTP '+r.status+' – periksa deployment Apps Script');
+    const j=await r.json();
+    const rows=Array.isArray(j)?j:(j.data||j.values||j);
+    if(!Array.isArray(rows)) throw new Error('Format respons tidak dikenali. Pastikan Apps Script mengembalikan JSON array.');
+    res.className='cfg-result ok';
+    res.textContent='✅ Koneksi berhasil! Ditemukan '+rows.length+' baris data.';
+  }catch(err){
+    res.className='cfg-result err';
+    res.textContent='❌ '+err.message;
+  }
+}
+
+// Override showUploadModal to open config panel directly
+function showUploadModal(){ openCfg(); }
+
+// Auto-fetch on load — URL sudah ter-embed, langsung fetch
+window.addEventListener('DOMContentLoaded',()=>{
+  // Restore saved URL from localStorage (jika user pernah ganti via panel)
+  // atau pakai DEFAULT_SHEETS_URL yang sudah di-embed
+  if(SHEETS_URL){ fetchFromSheets(); }
+});
+
+// ═══════════════════════════════════════════════════════
+// LAPORAN MUTASI HARIAN (IN/OUT) — fetch, filter, render
+// ═══════════════════════════════════════════════════════
+
+function setMutasiMode(mode){
+  mutasiMode=mode;
+  document.getElementById('mutasiModeHarian').classList.toggle('active', mode==='date');
+  document.getElementById('mutasiModeBulanan').classList.toggle('active', mode==='month');
+  document.getElementById('mutasiModeRange').classList.toggle('active', mode==='range');
+  renderMutasiDateControls();
+}
+
+function renderMutasiDateControls(){
+  const wrap=document.getElementById('mutasiDateControls');
+  if(!wrap) return;
+
+  if(mutasiMode==='date'){
+    const opts = mutasiAvailableDates.length
+      ? mutasiAvailableDates.map((d,i)=>`<option value="${d}">${formatTglIndo(d)}${i===0?' (terbaru)':''}</option>`).join('')
+      : '<option value="">— Belum ada data —</option>';
+    wrap.innerHTML = `<select class="date-fsel" id="fMutasiTanggal" onchange="onMutasiFilterChange()">${opts}</select>`;
+  } else if(mutasiMode==='month'){
+    const months=[...new Set(mutasiAvailableDates.map(d=>d.slice(0,7)))].sort().reverse();
+    const bln=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    const opts = months.length
+      ? months.map(m=>{const [y,mm]=m.split('-');return `<option value="${m}">${bln[+mm-1]} ${y}</option>`;}).join('')
+      : '<option value="">— Belum ada data —</option>';
+    wrap.innerHTML = `<select class="date-fsel" id="fMutasiBulan" onchange="onMutasiFilterChange()">${opts}</select>`;
+  } else {
+    const minD = mutasiAvailableDates.length ? mutasiAvailableDates[mutasiAvailableDates.length-1] : '';
+    const maxD = mutasiAvailableDates.length ? mutasiAvailableDates[0] : '';
+    wrap.innerHTML = `
+      <input type="date" class="date-fsel" id="fMutasiStart" value="${minD}" onchange="onMutasiFilterChange()">
+      <span style="color:var(--text3);font-size:.75rem">s/d</span>
+      <input type="date" class="date-fsel" id="fMutasiEnd" value="${maxD}" onchange="onMutasiFilterChange()">
+    `;
+  }
+}
+
+function onMutasiFilterChange(){
+  fetchMutasiFromSheets();
+}
+
+// Ambil daftar tanggal MUTASI IN OUT yang tersedia
+async function fetchMutasiDates(){
+  try{
+    const res=await fetch(SHEETS_URL+'?sheet=mutasi&dates=true&t='+Date.now());
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const json=await res.json();
+    mutasiAvailableDates = (json && json.success && Array.isArray(json.dates)) ? json.dates : [];
+  }catch(err){
+    mutasiAvailableDates = [];
+  }
+}
+
+async function fetchMutasiFromSheets(){
+  if(!SHEETS_URL){ openCfg(); return; }
+  const btn=document.getElementById('mutasiRefreshBtn');
+  if(btn){ btn.disabled=true; btn.innerHTML='<span class="spin">🔄</span> Mengambil data...'; }
+
+  try{
+    await fetchMutasiDates();
+    renderMutasiDateControls();
+
+    let dateParam='';
+    if(mutasiMode==='date'){
+      const sel=document.getElementById('fMutasiTanggal');
+      const val = sel ? sel.value : (mutasiAvailableDates[0]||'');
+      dateParam = val ? `&date=${val}` : (mutasiAvailableDates.length ? `&date=${mutasiAvailableDates[0]}` : '');
+    } else if(mutasiMode==='month'){
+      const sel=document.getElementById('fMutasiBulan');
+      const val = sel ? sel.value : '';
+      dateParam = val ? `&month=${val}` : '';
+    } else {
+      const s=document.getElementById('fMutasiStart'), e=document.getElementById('fMutasiEnd');
+      if(s && e && s.value && e.value) dateParam = `&start=${s.value}&end=${e.value}`;
+    }
+
+    const res=await fetch(SHEETS_URL+'?sheet=mutasi'+dateParam+'&t='+Date.now());
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const json=await res.json();
+    const rows = json && json.success ? json.data : [];
+    mutasiRawData = (rows||[]).map(r=>({
+      Tanggal: r['Tanggal']||'',
+      Produsen: r['Produsen']||'',
+      Provinsi: r['Provinsi']||'',
+      'Nama Gudang': r['Nama Gudang']||'',
+      Plant: r['Plant']||'',
+      Material: r['Material']||'',
+      'Material Description': r['Material Description']||'',
+      'Total IN': +r['Total IN']||0,
+      'Total OUT': +r['Total OUT']||0,
+      Selisih: (+r['Total IN']||0) - (+r['Total OUT']||0),
+    }));
+
+    populateMutasiFilters();
+    resetMutasiFilters();
+  }catch(err){
+    alert('Gagal mengambil data Mutasi IN/OUT:\n'+err.message);
+  }finally{
+    if(btn){ btn.disabled=false; btn.innerHTML='🔄 Refresh Mutasi'; }
+  }
+}
+
+function populateMutasiFilters(){
+  const unique=k=>[...new Set(mutasiRawData.map(d=>d[k]).filter(Boolean))].sort();
+  fillSelect('fMutasiProvinsi',unique('Provinsi'));
+  fillSelect('fMutasiProdusen',unique('Produsen'));
+  mDDAllItems.MGudang=unique('Nama Gudang');
+  mDDAllItems.MMaterial=unique('Material Description');
+  buildDDList('MGudang',mDDAllItems.MGudang);
+  buildDDList('MMaterial',mDDAllItems.MMaterial);
+}
+
+function resetMutasiFilters(){
+  document.getElementById('fMutasiProvinsi').value='';
+  document.getElementById('fMutasiProdusen').value='';
+  document.getElementById('mSearchInput').value='';
+  mDDSelected.MGudang.clear(); mDDSelected.MMaterial.clear();
+  updateDDBtn('MGudang'); updateDDBtn('MMaterial');
+  buildDDList('MGudang',mDDAllItems.MGudang);
+  buildDDList('MMaterial',mDDAllItems.MMaterial);
+  applyMutasiFilters();
+}
+
+function applyMutasiFilters(){
+  const prov=document.getElementById('fMutasiProvinsi').value;
+  const produsen=document.getElementById('fMutasiProdusen').value;
+  const search=(document.getElementById('mSearchInput').value||'').toLowerCase();
+
+  mutasiFilteredData = mutasiRawData.filter(r=>{
+    if(prov && r.Provinsi!==prov) return false;
+    if(produsen && r.Produsen!==produsen) return false;
+    if(mDDSelected.MGudang.size && !mDDSelected.MGudang.has(r['Nama Gudang'])) return false;
+    if(mDDSelected.MMaterial.size && !mDDSelected.MMaterial.has(r['Material Description'])) return false;
+    if(search){
+      const hay=(r['Nama Gudang']+' '+r['Material Description']+' '+r.Plant).toLowerCase();
+      if(!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  mCurrentPage=1;
+  updateMutasiKPIs();
+  updateMutasiCharts();
+  renderMutasiTable();
+}
+
+function updateMutasiKPIs(){
+  const totalIn=mutasiFilteredData.reduce((s,r)=>s+r['Total IN'],0);
+  const totalOut=mutasiFilteredData.reduce((s,r)=>s+r['Total OUT'],0);
+  const net=totalIn-totalOut;
+  const rasio = totalOut>0 ? (totalIn/totalOut) : (totalIn>0?Infinity:0);
+  const gudangAktif=new Set(mutasiFilteredData.map(r=>r['Nama Gudang'])).size;
+
+  document.getElementById('kpiMIn').textContent=fmt(totalIn);
+  document.getElementById('kpiMOut').textContent=fmt(totalOut);
+  const netEl=document.getElementById('kpiMNet');
+  netEl.textContent=(net>=0?'+':'')+fmt(net);
+  netEl.style.color = net>=0 ? '#10b981' : '#ef4444';
+  document.getElementById('kpiMRasio').textContent = isFinite(rasio) ? rasio.toFixed(2) : '∞';
+  document.getElementById('kpiMGudang').textContent = gudangAktif;
+}
+
+function dcM(id){ if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+function updateMutasiCharts(){
+  buildChartMTrend();
+  buildChartMGudang();
+  buildChartMMaterial();
+}
+
+function buildChartMTrend(){
+  dcM('chartMTrend');
+  const ctx=document.getElementById('chartMTrend');
+  if(!ctx) return;
+
+  // Agregasi per tanggal
+  const byDate={};
+  mutasiFilteredData.forEach(r=>{
+    if(!byDate[r.Tanggal]) byDate[r.Tanggal]={in:0,out:0};
+    byDate[r.Tanggal].in+=r['Total IN'];
+    byDate[r.Tanggal].out+=r['Total OUT'];
+  });
+  const dates=Object.keys(byDate).sort();
+  const inData=dates.map(d=>byDate[d].in);
+  const outData=dates.map(d=>byDate[d].out);
+
+  charts['chartMTrend']=new Chart(ctx,{
+    type:'line',
+    data:{
+      labels: dates.map(formatTglIndo),
+      datasets:[
+        {label:'IN',data:inData,borderColor:'#10b981',backgroundColor:'rgba(16,185,129,.15)',fill:true,tension:.3,pointRadius:3},
+        {label:'OUT',data:outData,borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,.12)',fill:true,tension:.3,pointRadius:3},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:cLeg()}}},
+      scales:{
+        x:{grid:{color:cGrid()},ticks:{color:cTick()}},
+        y:{grid:{color:cGrid()},ticks:{color:cTick()}}
+      }
+    }
+  });
+}
+
+function buildChartMGudang(){
+  dcM('chartMGudang');
+  const ctx=document.getElementById('chartMGudang');
+  if(!ctx) return;
+  const byGudang={};
+  mutasiFilteredData.forEach(r=>{
+    const k=r['Nama Gudang']||'—';
+    byGudang[k]=(byGudang[k]||0)+r['Total IN']+r['Total OUT'];
+  });
+  const sorted=Object.entries(byGudang).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  charts['chartMGudang']=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels: sorted.map(s=>s[0].length>18?s[0].slice(0,18)+'…':s[0]),
+      datasets:[{label:'Total Mutasi (TON)',data:sorted.map(s=>s[1]),backgroundColor:COLORS}]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:cGrid()},ticks:{color:cTick()}},y:{grid:{display:false},ticks:{color:cTick()}}}
+    }
+  });
+}
+
+function buildChartMMaterial(){
+  dcM('chartMMaterial');
+  const ctx=document.getElementById('chartMMaterial');
+  if(!ctx) return;
+  const byMat={};
+  mutasiFilteredData.forEach(r=>{
+    const k=r['Material Description']||'—';
+    byMat[k]=(byMat[k]||0)+r['Total IN']+r['Total OUT'];
+  });
+  const sorted=Object.entries(byMat).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  charts['chartMMaterial']=new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels: sorted.map(s=>s[0].length>20?s[0].slice(0,20)+'…':s[0]),
+      datasets:[{label:'Total Mutasi (TON)',data:sorted.map(s=>s[1]),backgroundColor:COLORS}]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:cGrid()},ticks:{color:cTick()}},y:{grid:{display:false},ticks:{color:cTick()}}}
+    }
+  });
+}
+
+function sortMutasiTable(key){
+  if(mSortKey===key) mSortDir = mSortDir==='asc'?'desc':'asc';
+  else { mSortKey=key; mSortDir = (key==='Tanggal'||key==='Nama Gudang')?'asc':'desc'; }
+  renderMutasiTable();
+}
+
+function getMutasiSorted(){
+  const arr=[...mutasiFilteredData];
+  arr.sort((a,b)=>{
+    let va=a[mSortKey], vb=b[mSortKey];
+    if(typeof va==='string'){
+      return mSortDir==='asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+    }
+    return mSortDir==='asc' ? va-vb : vb-va;
+  });
+  return arr;
+}
+
+function renderMutasiTable(){
+  const sorted=getMutasiSorted();
+  const total=sorted.length;
+  const totalPages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+  if(mCurrentPage>totalPages) mCurrentPage=totalPages;
+  const start=(mCurrentPage-1)*PAGE_SIZE;
+  const pageData=sorted.slice(start,start+PAGE_SIZE);
+
+  document.getElementById('mRowCount').textContent=`${total} baris`;
+  const tbody=document.getElementById('mTableBody');
+  if(!pageData.length){
+    tbody.innerHTML=`<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text3)">Tidak ada data untuk filter ini</td></tr>`;
+  } else {
+    tbody.innerHTML=pageData.map(r=>`
+      <tr>
+        <td>${formatTglIndo(r.Tanggal)}</td>
+        <td>${r['Nama Gudang']}</td>
+        <td style="font-family:'DM Mono',monospace">${r.Plant}</td>
+        <td>${r.Produsen}</td>
+        <td>${r['Material Description']}</td>
+        <td style="color:#10b981;font-weight:600">${fmtFull(r['Total IN'])}</td>
+        <td style="color:#ef4444;font-weight:600">${fmtFull(r['Total OUT'])}</td>
+        <td style="color:${r.Selisih>=0?'#10b981':'#ef4444'}">${r.Selisih>=0?'+':''}${fmtFull(r.Selisih)}</td>
+      </tr>`).join('');
+  }
+  renderMutasiPagination(total,totalPages);
+}
+
+function renderMutasiPagination(total,totalPages){
+  document.getElementById('mPageInfo').textContent = total ? `Halaman ${mCurrentPage} dari ${totalPages}` : '';
+  const btns=document.getElementById('mPageBtns');
+  let html='';
+  html+=`<button class="page-btn" ${mCurrentPage<=1?'disabled':''} onclick="goMutasiPage(${mCurrentPage-1})">‹</button>`;
+  for(let i=1;i<=totalPages;i++){
+    if(i===1||i===totalPages||Math.abs(i-mCurrentPage)<=1){
+      html+=`<button class="page-btn ${i===mCurrentPage?'active':''}" onclick="goMutasiPage(${i})">${i}</button>`;
+    } else if(Math.abs(i-mCurrentPage)===2){
+      html+=`<span style="padding:0 4px;color:var(--text3)">…</span>`;
+    }
+  }
+  html+=`<button class="page-btn" ${mCurrentPage>=totalPages?'disabled':''} onclick="goMutasiPage(${mCurrentPage+1})">›</button>`;
+  btns.innerHTML=html;
+}
+function goMutasiPage(p){ mCurrentPage=p; renderMutasiTable(); }
+
+function exportMutasiExcel(){
+  const sorted=getMutasiSorted();
+  const rows=[['Tanggal','Produsen','Provinsi','Nama Gudang','Plant','Material Description','Total IN','Total OUT','Selisih']];
+  sorted.forEach(r=>rows.push([r.Tanggal,r.Produsen,r.Provinsi,r['Nama Gudang'],r.Plant,r['Material Description'],r['Total IN'],r['Total OUT'],r.Selisih]));
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:12},{wch:8},{wch:10},{wch:28},{wch:8},{wch:30},{wch:10},{wch:10},{wch:10}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Mutasi IN OUT');
+  XLSX.writeFile(wb,`Mutasi_IN_OUT_${todayStrLocal()}.xlsx`);
+}
+
+function todayStrLocal(){
+  const d=new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ═══════════════════════════════════════════════════════
+// CLASSIFIERS
+// ═══════════════════════════════════════════════════════
+function classifySubsidi(desc){
+  if(!desc) return 'Non-Subsidi';
+  const d=String(desc).toUpperCase();
+  if(d.includes('NONSUB')||d.includes('NON SUBSIDI')) return 'Non-Subsidi';
+  if(d.includes(' SUB ')||d.includes(';SUB;')||d.includes('SUB @')||d.endsWith(' SUB')||d.includes('SUBSIDI')||d.includes(';SUBS')) return 'Subsidi';
+  return 'Non-Subsidi';
+}
+function classifyKategori(u){
+  if(u==='TON') return 'Pupuk (TON)';
+  if(u==='L') return 'Pupuk Cair';
+  return 'Kantong/Sack';
+}
+function enrichRow(r){
+  return{
+    Tanggal:r['Tanggal']||'',
+    Produsen:r['Produsen']||'',Provinsi:r['Provinsi']||'','Nama Gudang':r['Nama Gudang']||'',
+    Plant:r['Plant']||'','Material Description':r['Material Description']||'',UoM:r['UoM']||'',
+    Unrestricted:+r['Unrestricted']||0,Intransit:+r['Intransit']||0,Blocked:+r['Blocked']||0,
+    'Total IN':+r['Total IN']||0,'Total OUT':+r['Total OUT']||0,
+    'Qty PO STO':+r['Qty PO STO']||0,GI:+r['GI']||0,GR:+r['GR']||0,
+    'Sisa STO':+r['Sisa STO']||0,'Qty SO':+r['Qty SO']||0,'PGI Qty':+r['PGI Qty']||0,
+    'Qty DO':+r['Qty DO']||0,'SO-DO':+r['SO-DO']||0,'Sisa SO':+r['Sisa SO']||0,
+    Jenis:r['Jenis']||classifySubsidi(r['Material Description']),
+    Kategori:r['Kategori']||classifyKategori(r['UoM'])
+  };
+}
+
+// ═══════════════════════════════════════════════════════
+// FILE LOADING
+// ═══════════════════════════════════════════════════════
+function handleFile(e,src){
+  const f=e.target.files[0]; if(!f) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'binary'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const json=XLSX.utils.sheet_to_json(ws,{defval:0});
+      if(!json.length){alert('File kosong atau format tidak dikenali.');return;}
+      allData=json.map(enrichRow);
+      document.getElementById('dataDateBadge').textContent=f.name.replace(/\.(xlsx|xls|csv)$/i,'');
+      if(src==='splash') hideSplash();
+      if(src==='header') hideUploadModal();
+      populateFilters();
+      resetFilters();
+    }catch(err){alert('Gagal membaca file: '+err.message);}
+  };
+  reader.readAsBinaryString(f);
+  e.target.value='';
+}
+
+function loadSampleData(){
+  const sample=[
+    {Produsen:'PKG',Provinsi:'LAMPUNG','Nama Gudang':'PKG DC LAMPUNG I',Plant:'B224','Material Description':'ZA SUB @50 KG',UoM:'TON',Unrestricted:100.5,Intransit:0,Blocked:0,'Qty PO STO':0,GI:0,GR:0,'Sisa STO':0,'Qty SO':0,'PGI Qty':0,'Qty DO':0,'SO-DO':0,'Sisa SO':0},
+    {Produsen:'PKG',Provinsi:'LAMPUNG','Nama Gudang':'PKG DC LAMPUNG I',Plant:'B224','Material Description':'NPK 15-10-12 SUB @50KG',UoM:'TON',Unrestricted:2444.05,Intransit:2498.95,Blocked:6.75,'Qty PO STO':14468.75,GI:14274.5,GR:11769.75,'Sisa STO':194.25,'Qty SO':11412.9,'PGI Qty':8843.9,'Qty DO':9042.9,'SO-DO':2370,'Sisa SO':2569},
+    {Produsen:'PKG',Provinsi:'LAMPUNG','Nama Gudang':'PKG DC LAMPUNG I',Plant:'B224','Material Description':'FERTILIZER:PUPUK ORGANIK;GRANUL;40KG',UoM:'TON',Unrestricted:2391.68,Intransit:437.4,Blocked:0,'Qty PO STO':5129.92,GI:5129.92,GR:4692.52,'Sisa STO':0,'Qty SO':38.4,'PGI Qty':37.36,'Qty DO':37.36,'SO-DO':1,'Sisa SO':1.04},
+    {Produsen:'PKG',Provinsi:'LAMPUNG','Nama Gudang':'PKG DC LAMPUNG I',Plant:'B224','Material Description':'ZA PLUS;50KG',UoM:'TON',Unrestricted:209.45,Intransit:0,Blocked:0,'Qty PO STO':535.5,GI:535.5,GR:535.5,'Sisa STO':0,'Qty SO':339.8,'PGI Qty':258,'Qty DO':258,'SO-DO':81,'Sisa SO':81.8},
+    {Produsen:'PKG',Provinsi:'BENGKULU','Nama Gudang':'BENGKULU II PKG',Plant:'B3FZ','Material Description':'NPK 15-10-12 SUB @50KG',UoM:'TON',Unrestricted:13.9,Intransit:304,Blocked:0,'Qty PO STO':4934.4,GI:4873.6,GR:4584.8,'Sisa STO':60.8,'Qty SO':3792.95,'PGI Qty':3413,'Qty DO':3413,'SO-DO':380,'Sisa SO':379.95},
+    {Produsen:'PKG',Provinsi:'LAMPUNG','Nama Gudang':'PKG BANDAR JAYA',Plant:'B3F0','Material Description':'FERTILIZER:PUPUK ORGANIK;GRANUL;40KG',UoM:'TON',Unrestricted:319.76,Intransit:0,Blocked:0,'Qty PO STO':384.84,GI:384.84,GR:384.84,'Sisa STO':0,'Qty SO':80,'PGI Qty':70,'Qty DO':70,'SO-DO':10,'Sisa SO':10},
+    {Produsen:'PKG',Provinsi:'LAMPUNG','Nama Gudang':'PKG GPP PRINGSEWU',Plant:'B3F2','Material Description':'NPK 15-10-12 SUB @50KG',UoM:'TON',Unrestricted:45.4,Intransit:0,Blocked:1.6,'Qty PO STO':6526.25,GI:5534.25,GR:5496,'Sisa STO':992,'Qty SO':4805.65,'PGI Qty':4380.15,'Qty DO':4380.15,'SO-DO':425,'Sisa SO':425.5},
+    {Produsen:'PKG',Provinsi:'LAMPUNG','Nama Gudang':'PKG LAMPUNG TIMUR',Plant:'B3F6','Material Description':'NPK 15-10-12 SUB @50KG',UoM:'TON',Unrestricted:13.55,Intransit:84.2,Blocked:0,'Qty PO STO':12364,GI:10613.2,GR:10529,'Sisa STO':1750.8,'Qty SO':8548,'PGI Qty':7736,'Qty DO':7736,'SO-DO':812,'Sisa SO':812},
+    {Produsen:'PKG',Provinsi:'LAMPUNG','Nama Gudang':'BRANTI PKG',Plant:'B3FJ','Material Description':'NPK 15-10-12 SUB @50KG',UoM:'TON',Unrestricted:6.8,Intransit:32.7,Blocked:0,'Qty PO STO':4580.2,GI:4133.9,GR:4101.2,'Sisa STO':446.3,'Qty SO':3446,'PGI Qty':3197,'Qty DO':3215,'SO-DO':231,'Sisa SO':249},
+    {Produsen:'PKT',Provinsi:'LAMPUNG','Nama Gudang':'GD PKT PADIMAS 1',Plant:'D291','Material Description':'Urea PRL NS @50 KG',UoM:'TON',Unrestricted:0,Intransit:1482,Blocked:0,'Qty PO STO':1482,GI:1482,GR:0,'Sisa STO':0,'Qty SO':0,'PGI Qty':0,'Qty DO':0,'SO-DO':0,'Sisa SO':0},
+    {Produsen:'PKT',Provinsi:'LAMPUNG','Nama Gudang':'GD PKT PADIMAS 2',Plant:'D292','Material Description':'UREA GRN NS @50 KG',UoM:'TON',Unrestricted:242.2,Intransit:0,Blocked:0,'Qty PO STO':2239,GI:2239,GR:2238.05,'Sisa STO':0,'Qty SO':2903,'PGI Qty':2863,'Qty DO':2863,'SO-DO':40,'Sisa SO':40},
+    {Produsen:'PKT',Provinsi:'LAMPUNG','Nama Gudang':'GD PKT PRINGSEWU',Plant:'D3DJ','Material Description':'NPK 14-12-16-4Mgo BLD Kakao SUB @50KG',UoM:'TON',Unrestricted:1.4,Intransit:0,Blocked:0,'Qty PO STO':758.65,GI:756.65,GR:756.65,'Sisa STO':2,'Qty SO':783.3,'PGI Qty':755.3,'Qty DO':755.3,'SO-DO':28,'Sisa SO':28},
+    {Produsen:'PUSRI',Provinsi:'BENGKULU','Nama Gudang':'GPP BENGKULU',Plant:'F203','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:416.6,Intransit:140.1,Blocked:0,'Qty PO STO':4369.7,GI:3119.1,GR:2979,'Sisa STO':1250.6,'Qty SO':2661.8,'PGI Qty':2205.8,'Qty DO':2205.8,'SO-DO':456,'Sisa SO':456},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'GD PADI MAS',Plant:'F209','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:963.55,Intransit:153,Blocked:0,'Qty PO STO':4585,GI:3555.25,GR:3402.25,'Sisa STO':1029.75,'Qty SO':3533,'PGI Qty':2983,'Qty DO':2983,'SO-DO':550,'Sisa SO':550},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'GUDANG PADIMAS 2',Plant:'F247','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:1477.75,Intransit:612,Blocked:0,'Qty PO STO':12312.15,GI:10743.9,GR:10093.65,'Sisa STO':1568.25,'Qty SO':6091,'PGI Qty':5403,'Qty DO':5403,'SO-DO':688,'Sisa SO':688},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'GPP PRINGSEWU',Plant:'F308','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:386.6,Intransit:301,Blocked:0.75,'Qty PO STO':6465.5,GI:5745.5,GR:5407.5,'Sisa STO':720,'Qty SO':4545.55,'PGI Qty':4374.05,'Qty DO':4374.05,'SO-DO':171,'Sisa SO':171.5},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'BGR BANDAR JAYA',Plant:'F310','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:69.3,Intransit:270.25,Blocked:0,'Qty PO STO':6205.75,GI:4500.25,GR:4275,'Sisa STO':1705.5,'Qty SO':4337.5,'PGI Qty':4294.5,'Qty DO':4294.5,'SO-DO':43,'Sisa SO':43},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'GPP KALIBALANGAN',Plant:'F311','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:309.45,Intransit:699.75,Blocked:0.8,'Qty PO STO':14004,GI:11085.75,GR:10423.45,'Sisa STO':2918.25,'Qty SO':9425,'PGI Qty':8923,'Qty DO':8923,'SO-DO':502,'Sisa SO':502},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'GPP SEKINCAU',Plant:'F312','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:320.6,Intransit:69.1,Blocked:0,'Qty PO STO':2456.2,GI:2030.6,GR:1946.3,'Sisa STO':425.6,'Qty SO':1857.6,'PGI Qty':1727.6,'Qty DO':1727.6,'SO-DO':130,'Sisa SO':130},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'GD Unit 8 Tulang Bawang',Plant:'F3A1','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:131.4,Intransit:756,Blocked:0.4,'Qty PO STO':12452.75,GI:9363.5,GR:8697.1,'Sisa STO':3089.25,'Qty SO':8229.2,'PGI Qty':7663.2,'Qty DO':7663.2,'SO-DO':566,'Sisa SO':566},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'GD Unit 8 Tulang Bawang',Plant:'F3A1','Material Description':'NPK 15-10-12 SUB @50KG',UoM:'TON',Unrestricted:55,Intransit:38.25,Blocked:0.1,'Qty PO STO':14544,GI:11421,GR:11382.65,'Sisa STO':3123,'Qty SO':10406.8,'PGI Qty':9063,'Qty DO':9063,'SO-DO':1344,'Sisa SO':1343.8},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'BANDAR JAYA - LAMPUNG',Plant:'F3AY','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:413.05,Intransit:191.25,Blocked:0,'Qty PO STO':9010.25,GI:7032.25,GR:6841,'Sisa STO':1978,'Qty SO':5975,'PGI Qty':5643,'Qty DO':5643,'SO-DO':332,'Sisa SO':332},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'KOTABUMI - LAMPUNG',Plant:'F3B0','Material Description':'NPK 15-10-12 SUB @50KG',UoM:'TON',Unrestricted:252.6,Intransit:533.25,Blocked:0.1,'Qty PO STO':16596.5,GI:14690.25,GR:14157,'Sisa STO':1906.25,'Qty SO':12722,'PGI Qty':11731,'Qty DO':11731,'SO-DO':991,'Sisa SO':991},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'Lampung Timur',Plant:'F3B3','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:562.8,Intransit:274.5,Blocked:0,'Qty PO STO':9672.75,GI:8487,GR:8212.5,'Sisa STO':1185.75,'Qty SO':6707,'PGI Qty':6387,'Qty DO':6387,'SO-DO':320,'Sisa SO':320},
+    {Produsen:'PUSRI',Provinsi:'BENGKULU','Nama Gudang':'PSP BENGKULU IV',Plant:'F3C3','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:356.3,Intransit:247.8,Blocked:4,'Qty PO STO':3927,GI:2806.8,GR:2557.1,'Sisa STO':1120.2,'Qty SO':2077.3,'PGI Qty':1796.3,'Qty DO':1806.3,'SO-DO':271,'Sisa SO':281},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'LAMPUNG TENGAH PSP',Plant:'F3CB','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:463.1,Intransit:295.4,Blocked:0,'Qty PO STO':8943.9,GI:7971.1,GR:7642,'Sisa STO':972.8,'Qty SO':6263,'PGI Qty':5918,'Qty DO':5918,'SO-DO':345,'Sisa SO':345},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'LAMPUNG TENGAH PSP',Plant:'F3CB','Material Description':'NPK 15-10-12 SUB @50KG',UoM:'TON',Unrestricted:132.35,Intransit:151.4,Blocked:0,'Qty PO STO':11591.9,GI:10255.3,GR:10088.7,'Sisa STO':1336.6,'Qty SO':8062,'PGI Qty':7397,'Qty DO':7397,'SO-DO':665,'Sisa SO':665},
+    {Produsen:'PUSRI',Provinsi:'LAMPUNG','Nama Gudang':'PESAWARAN 2 PSP',Plant:'F3CF','Material Description':'Urea SUB @50 KG',UoM:'TON',Unrestricted:125.85,Intransit:83.7,Blocked:0,'Qty PO STO':2011.7,GI:1761.7,GR:1678,'Sisa STO':250,'Qty SO':1789.5,'PGI Qty':1758.5,'Qty DO':1758.5,'SO-DO':31,'Sisa SO':31},
+  ];
+  allData=sample.map(enrichRow);
+  document.getElementById('dataDateBadge').textContent='Data_Rekap (Contoh)';
+  hideSplash(); populateFilters(); resetFilters();
+}
+
+// ═══════════════════════════════════════════════════════
+// MULTI-SELECT DROPDOWN (generic — dipakai utk Laporan Stok & Mutasi)
+// Key yg diawali huruf "M" (MGudang, MMaterial) di-route ke state
+// mDDSelected/mDDAllItems dan applyMutasiFilters(); selain itu pakai
+// state Laporan Stok (ddSelected/ddAllItems) dan applyFilters().
+// ═══════════════════════════════════════════════════════
+function isMutasiKey_(key){ return key.startsWith('M'); }
+function ddStore_(key){ return isMutasiKey_(key) ? {sel:mDDSelected, items:mDDAllItems} : {sel:ddSelected, items:ddAllItems}; }
+function ddApply_(key){ if(isMutasiKey_(key)) applyMutasiFilters(); else applyFilters(); }
+function ddLabel_(key){ return isMutasiKey_(key) ? key.slice(1) : key; } // MGudang -> "Gudang" utk label tombol
+
+function toggleDD(key){
+  const menu=document.getElementById('ddMenu'+key);
+  const btn=document.getElementById('ddBtn'+key);
+  const isOpen=menu.classList.contains('open');
+  document.querySelectorAll('.dd-menu.open').forEach(m=>m.classList.remove('open'));
+  document.querySelectorAll('.dd-btn.open').forEach(b=>b.classList.remove('open'));
+  if(!isOpen){menu.classList.add('open');btn.classList.add('open');}
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.dd-wrap')){
+    document.querySelectorAll('.dd-menu.open').forEach(m=>m.classList.remove('open'));
+    document.querySelectorAll('.dd-btn.open').forEach(b=>b.classList.remove('open'));
+  }
+});
+
+function buildDDList(key,items,filter=''){
+  const {sel}=ddStore_(key);
+  const list=document.getElementById('ddList'+key);
+  const lower=filter.toLowerCase();
+  const filtered=items.filter(v=>v.toLowerCase().includes(lower));
+  if(!filtered.length){list.innerHTML='<div class="dd-empty">Tidak ditemukan</div>';return;}
+  list.innerHTML=filtered.map(v=>{
+    const checked=sel[key].has(v)?'checked':'';
+    const escaped=v.replace(/'/g,"&#39;");
+    return`<label class="dd-item"><input type="checkbox" ${checked} onchange="toggleItem('${key}','${escaped}',this.checked)"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px" title="${escaped}">${v}</span></label>`;
+  }).join('');
+}
+function toggleItem(key,val,checked){
+  const {sel}=ddStore_(key);
+  if(checked) sel[key].add(val); else sel[key].delete(val);
+  updateDDBtn(key); ddApply_(key);
+}
+function updateDDBtn(key){
+  const {sel}=ddStore_(key);
+  const s=sel[key];
+  const btn=document.getElementById('ddBtn'+key);
+  const label=ddLabel_(key);
+  if(s.size===0) btn.textContent=`Semua ${label}`;
+  else if(s.size===1) btn.textContent=[...s][0].substring(0,22)+(([...s][0].length>22)?'…':'');
+  else btn.textContent=`${s.size} ${label} dipilih`;
+}
+function selectAllDD(key){
+  const {sel,items}=ddStore_(key);
+  const search=document.getElementById('ddSearch'+key).value.toLowerCase();
+  items[key].filter(v=>v.toLowerCase().includes(search)).forEach(v=>sel[key].add(v));
+  buildDDList(key,items[key],search); updateDDBtn(key); ddApply_(key);
+}
+function clearDD(key){
+  const {sel,items}=ddStore_(key);
+  sel[key].clear();
+  const search=document.getElementById('ddSearch'+key).value.toLowerCase();
+  buildDDList(key,items[key],search); updateDDBtn(key); ddApply_(key);
+}
+function searchDD(key,val){ const {items}=ddStore_(key); buildDDList(key,items[key],val); }
+
+// ═══════════════════════════════════════════════════════
+// POPULATE FILTERS
+// ═══════════════════════════════════════════════════════
+function populateFilters(){
+  const unique=k=>[...new Set(allData.map(d=>d[k]).filter(Boolean))].sort();
+  fillSelect('fProvinsi',unique('Provinsi'));
+  fillSelect('fProdusen',unique('Produsen'));
+  // Gudang & Material use checkbox dropdown
+  ddAllItems['Gudang']=unique('Nama Gudang');
+  ddAllItems['Material']=unique('Material Description');
+  buildDDList('Gudang',ddAllItems['Gudang']);
+  buildDDList('Material',ddAllItems['Material']);
+}
+function fillSelect(id,opts){
+  const sel=document.getElementById(id);
+  const cur=sel.value;
+  while(sel.options.length>1) sel.remove(1);
+  opts.forEach(o=>{const op=document.createElement('option');op.value=o;op.textContent=o;sel.appendChild(op);});
+  if(opts.includes(cur)) sel.value=cur;
+}
+
+// ═══════════════════════════════════════════════════════
+// FILTERS
+// ═══════════════════════════════════════════════════════
+function applyFilters(){
+  const prov=document.getElementById('fProvinsi').value;
+  const prod=document.getElementById('fProdusen').value;
+  const jenis=document.getElementById('fJenis').value;
+  const kat=document.getElementById('fKategori').value;
+  const search=document.getElementById('searchInput').value.toLowerCase();
+  const selGud=ddSelected['Gudang'];
+  const selMat=ddSelected['Material'];
+
+  filteredData=allData.filter(d=>{
+    if(prov&&d.Provinsi!==prov) return false;
+    if(prod&&d.Produsen!==prod) return false;
+    if(selGud.size>0&&!selGud.has(d['Nama Gudang'])) return false;
+    if(selMat.size>0&&!selMat.has(d['Material Description'])) return false;
+    if(jenis&&d.Jenis!==jenis) return false;
+    if(kat&&d.Kategori!==kat) return false;
+    if(search){
+      const s=[d['Nama Gudang'],d['Material Description'],d.Produsen,d.Provinsi,d.Plant].join(' ').toLowerCase();
+      if(!s.includes(search)) return false;
+    }
+    return true;
+  });
+  currentPage=1;
+  updateKPIs(); updateCharts(); renderTable();
+}
+function resetFilters(){
+  document.getElementById('fProvinsi').value='';
+  document.getElementById('fProdusen').value='';
+  document.getElementById('fJenis').value='';
+  document.getElementById('fKategori').value='';
+  document.getElementById('searchInput').value='';
+  ddSelected['Gudang'].clear(); ddSelected['Material'].clear();
+  document.getElementById('ddSearchGudang').value='';
+  document.getElementById('ddSearchMaterial').value='';
+  updateDDBtn('Gudang'); updateDDBtn('Material');
+  buildDDList('Gudang',ddAllItems['Gudang']);
+  buildDDList('Material',ddAllItems['Material']);
+  applyFilters();
+}
+
+// ═══════════════════════════════════════════════════════
+// KPIs
+// ═══════════════════════════════════════════════════════
+function fmt(n){if(n>=1000000) return(n/1000000).toFixed(2)+'M';if(n>=1000) return(n/1000).toFixed(1)+'K';return(+n||0).toFixed(2).replace(/\.?0+$/,'')||'0';}
+function fmtFull(n){return(+n||0).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function updateKPIs(){
+  const ton=filteredData.filter(d=>d.UoM==='TON');
+  const sum=k=>ton.reduce((a,d)=>a+(+d[k]||0),0);
+  const stok=sum('Unrestricted'),intransit=sum('Intransit'),sto=sum('Sisa STO'),so=sum('Sisa SO');
+  const akum=(stok+intransit+sto)-so;
+  document.getElementById('kpiStok').textContent=fmt(stok);
+  document.getElementById('kpiIntransit').textContent=fmt(intransit);
+  document.getElementById('kpiSTO').textContent=fmt(sto);
+  document.getElementById('kpiSO').textContent=fmt(so);
+  document.getElementById('kpiAkum').textContent=fmt(akum);
+}
+
+// ═══════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════
+function cGrid(){return document.documentElement.getAttribute('data-theme')==='light'?'#e2e8f0':'#1f2d4a';}
+function cTick(){return document.documentElement.getAttribute('data-theme')==='light'?'#475569':'#94a3b8';}
+function cLeg(){return document.documentElement.getAttribute('data-theme')==='light'?'#334155':'#94a3b8';}
+const COLORS=['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#f97316','#84cc16','#ec4899','#14b8a6','#6366f1','#fb923c'];
+function dc(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+function updateCharts(){buildCG();buildCP();buildCM();buildCC();buildTrendStok();}
+
+function buildCG(){
+  dc('chartGudang');
+  const ton=filteredData.filter(d=>d.UoM==='TON'),agg={};
+  ton.forEach(d=>{const g=d['Nama Gudang'];agg[g]=(agg[g]||0)+(+d['Unrestricted']||0);});
+  const s=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  charts['chartGudang']=new Chart(document.getElementById('chartGudang'),{type:'bar',
+    data:{labels:s.map(x=>x[0]),datasets:[{label:'Stok Fisik (TON)',data:s.map(x=>x[1]),backgroundColor:s.map((_,i)=>COLORS[i%COLORS.length]+'bb'),borderColor:s.map((_,i)=>COLORS[i%COLORS.length]),borderWidth:1,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmtFull(c.raw)+' TON'}}},
+    scales:{x:{ticks:{color:cTick(),font:{size:9},maxRotation:35},grid:{color:cGrid()}},y:{ticks:{color:cTick(),font:{size:10}},grid:{color:cGrid()}}}}});
+}
+function buildCP(){
+  dc('chartProdusen');
+  const ton=filteredData.filter(d=>d.UoM==='TON'),agg={};
+  ton.forEach(d=>{const p=d.Produsen;agg[p]=(agg[p]||0)+(+d['Unrestricted']||0);});
+  const e=Object.entries(agg),cl={PKG:'#3b82f6',PKT:'#8b5cf6',PUSRI:'#10b981'};
+  charts['chartProdusen']=new Chart(document.getElementById('chartProdusen'),{type:'doughnut',
+    data:{labels:e.map(x=>x[0]),datasets:[{data:e.map(x=>x[1]),backgroundColor:e.map(x=>(cl[x[0]]||'#64748b')+'bb'),borderColor:e.map(x=>cl[x[0]]||'#64748b'),borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:cLeg(),padding:10,font:{size:11}}},tooltip:{callbacks:{label:c=>c.label+': '+fmtFull(c.raw)+' TON'}}},cutout:'58%'}});
+}
+function buildCM(){
+  dc('chartMaterial');
+  const ton=filteredData.filter(d=>d.UoM==='TON'),agg={};
+  ton.forEach(d=>{const m=d['Material Description'];agg[m]=(agg[m]||0)+(+d['Unrestricted']||0);});
+  const s=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const tr=v=>v.length>28?v.substring(0,28)+'…':v;
+  charts['chartMaterial']=new Chart(document.getElementById('chartMaterial'),{type:'bar',
+    data:{labels:s.map(x=>tr(x[0])),datasets:[{label:'TON',data:s.map(x=>x[1]),backgroundColor:s.map((_,i)=>COLORS[i%COLORS.length]+'99'),borderColor:s.map((_,i)=>COLORS[i%COLORS.length]),borderWidth:1,borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmtFull(c.raw)+' TON'}}},
+    scales:{x:{ticks:{color:cTick(),font:{size:10}},grid:{color:cGrid()}},y:{ticks:{color:cTick(),font:{size:9}},grid:{color:cGrid()}}}}});
+}
+function buildCC(){
+  dc('chartCompare');
+  const ton=filteredData.filter(d=>d.UoM==='TON'),agg={};
+  ton.forEach(d=>{const g=d['Nama Gudang'];if(!agg[g])agg[g]={s:0,i:0,sto:0};agg[g].s+=+d['Unrestricted']||0;agg[g].i+=+d['Intransit']||0;agg[g].sto+=+d['Sisa STO']||0;});
+  const s=Object.entries(agg).sort((a,b)=>(b[1].s+b[1].i)-(a[1].s+a[1].i)).slice(0,10);
+  const tr=v=>v.length>18?v.substring(0,18)+'…':v;
+  charts['chartCompare']=new Chart(document.getElementById('chartCompare'),{type:'bar',
+    data:{labels:s.map(x=>tr(x[0])),datasets:[
+      {label:'Stok Fisik',data:s.map(x=>x[1].s),backgroundColor:'#3b82f6bb',borderRadius:{topLeft:4,topRight:4}},
+      {label:'Intransit',data:s.map(x=>x[1].i),backgroundColor:'#10b981bb'},
+      {label:'Sisa STO',data:s.map(x=>x[1].sto),backgroundColor:'#f59e0bbb'}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:cLeg(),font:{size:11}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmtFull(c.raw)+' TON'}}},
+    scales:{x:{ticks:{color:cTick(),font:{size:8},maxRotation:30},grid:{color:cGrid()}},y:{ticks:{color:cTick(),font:{size:10}},grid:{color:cGrid()}}}}});
+}
+
+// ═══════════════════════════════════════════════════════
+// TREND STOK HARIAN (histori multi-tanggal, ringkasan total
+// per tanggal — bukan per gudang/material, supaya ringan)
+// ═══════════════════════════════════════════════════════
+let trendStokCache=null; // {dates:[], stokFisik:[], intransit:[], sisaSTO:[], sisaSO:[]}
+
+async function buildTrendStok(){
+  dc('chartTrendStok');
+  const ctx=document.getElementById('chartTrendStok');
+  if(!ctx) return;
+
+  if(!stokAvailableDates.length){
+    document.getElementById('trendStokRange').textContent='(belum ada histori)';
+    return;
+  }
+
+  // Pakai hingga 30 tanggal terbaru yang tersedia, urut lama→baru
+  const datesAsc=[...stokAvailableDates].slice(0,30).reverse();
+  document.getElementById('trendStokRange').textContent =
+    `(${formatTglIndo(datesAsc[0])} — ${formatTglIndo(datesAsc[datesAsc.length-1])})`;
+
+  try{
+    // Fetch seluruh histori sekaligus (tanpa filter tanggal), lalu agregasi di client.
+    // Sheet historis biasanya tidak terlalu besar (≤3 bulan retensi), jadi aman ditarik sekali.
+    const res=await fetch(SHEETS_URL+'?sheet=rekap&t='+Date.now());
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const json=await res.json();
+    const rows = json && json.success ? json.data : [];
+
+    const byDate={};
+    rows.forEach(r=>{
+      const tgl=r['Tanggal'];
+      if(!tgl || !datesAsc.includes(tgl)) return;
+      if(!byDate[tgl]) byDate[tgl]={stok:0,intransit:0,sto:0,so:0};
+      byDate[tgl].stok+=(+r['Unrestricted']||0);
+      byDate[tgl].intransit+=(+r['Intransit']||0);
+      byDate[tgl].sto+=(+r['Sisa STO']||0);
+      byDate[tgl].so+=(+r['Sisa SO']||0);
+    });
+
+    const labels=datesAsc.map(formatTglIndo);
+    const stokFisik=datesAsc.map(d=>byDate[d]?byDate[d].stok:null);
+    const intransit=datesAsc.map(d=>byDate[d]?byDate[d].intransit:null);
+    const sisaSTO=datesAsc.map(d=>byDate[d]?byDate[d].sto:null);
+
+    dc('chartTrendStok');
+    charts['chartTrendStok']=new Chart(ctx,{
+      type:'line',
+      data:{
+        labels,
+        datasets:[
+          {label:'Stok Fisik',data:stokFisik,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.12)',fill:true,tension:.3,spanGaps:true,pointRadius:2},
+          {label:'Intransit',data:intransit,borderColor:'#10b981',backgroundColor:'rgba(16,185,129,.10)',fill:true,tension:.3,spanGaps:true,pointRadius:2},
+          {label:'Sisa STO',data:sisaSTO,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.10)',fill:true,tension:.3,spanGaps:true,pointRadius:2},
+        ]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{labels:{color:cLeg(),font:{size:11}}}},
+        scales:{
+          x:{ticks:{color:cTick(),font:{size:9},maxRotation:30},grid:{color:cGrid()}},
+          y:{ticks:{color:cTick(),font:{size:10}},grid:{color:cGrid()}}
+        }
+      }
+    });
+  }catch(err){
+    document.getElementById('trendStokRange').textContent='(gagal memuat histori)';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// TABLE
+// ═══════════════════════════════════════════════════════
+function sortTable(key){
+  if(sortKey===key) sortDir=sortDir==='asc'?'desc':'asc'; else{sortKey=key;sortDir='desc';}
+  document.querySelectorAll('th').forEach(th=>{th.classList.remove('sorted-asc','sorted-desc');if(th.getAttribute('onclick')===`sortTable('${key}')`) th.classList.add(sortDir==='asc'?'sorted-asc':'sorted-desc');});
+  renderTable();
+}
+function renderTable(){
+  const sorted=[...filteredData].sort((a,b)=>{let av=a[sortKey],bv=b[sortKey];if(typeof av==='string') return sortDir==='asc'?av.localeCompare(bv):bv.localeCompare(av);return sortDir==='asc'?av-bv:bv-av;});
+  const total=sorted.length,start=(currentPage-1)*PAGE_SIZE,page=sorted.slice(start,start+PAGE_SIZE);
+  document.getElementById('rowCount').textContent=total+' baris';
+  document.getElementById('pageInfo').textContent=total?`Menampilkan ${start+1}–${Math.min(start+PAGE_SIZE,total)} dari ${total}`:'Tidak ada data';
+  const maxStok=Math.max(...filteredData.filter(d=>d.UoM==='TON').map(d=>+d['Unrestricted']||0),1);
+  const pc=p=>p==='PKG'?'p-pkg':p==='PKT'?'p-pkt':'p-pusri';
+  const jc=j=>j==='Subsidi'?'j-sub':'j-nonsub';
+  const kc=k=>k==='Pupuk (TON)'?'k-ton':k==='Pupuk Cair'?'k-cair':'k-sack';
+  const ul=u=>u==='TON'?'TON':u==='L'?'L (Cair)':u==='EA'?'EA (Sack)':u==='SHT'?'SHT (Sack)':'KG';
+  const rows=page.map(d=>{
+    const stok=+d['Unrestricted']||0,pct=d.UoM==='TON'?Math.round(stok/maxStok*80):0;
+    return`<tr>
+      <td title="${d['Nama Gudang']}" style="max-width:160px;overflow:hidden;text-overflow:ellipsis">${d['Nama Gudang']}</td>
+      <td><code style="font-family:'DM Mono',monospace;font-size:.72rem;color:#64748b">${d.Plant}</code></td>
+      <td><span class="badge-sm ${pc(d.Produsen)}">${d.Produsen}</span></td>
+      <td><span class="badge-sm ${jc(d.Jenis)}">${d.Jenis}</span></td>
+      <td title="${d['Material Description']}" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;color:var(--text2)">${d['Material Description']}</td>
+      <td><span class="badge-sm ${kc(d.Kategori)}">${ul(d.UoM)}</span></td>
+      <td class="num"><div class="bar-cell"><span style="color:#60a5fa">${fmtFull(stok)}</span>${d.UoM==='TON'?`<div class="bar-mini" style="width:${Math.max(pct,2)}px;background:#3b82f6;max-width:80px"></div>`:''}</div></td>
+      <td class="num" style="color:#34d399">${fmtFull(+d['Intransit']||0)}</td>
+      <td class="num" style="color:#fbbf24">${fmtFull(+d['Sisa STO']||0)}</td>
+      <td class="num" style="color:#a78bfa">${fmtFull(+d['Sisa SO']||0)}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('tableBody').innerHTML=rows||'<tr><td colspan="10" style="text-align:center;color:#64748b;padding:40px">Tidak ada data yang sesuai filter</td></tr>';
+  renderPagination(total);
+}
+function renderPagination(total){
+  const pages=Math.ceil(total/PAGE_SIZE)||1,cont=document.getElementById('pageBtns');
+  cont.innerHTML='';
+  const btn=(lbl,pg,dis=false,act=false)=>{const b=document.createElement('button');b.className='page-btn'+(act?' active':'');b.textContent=lbl;b.disabled=dis;if(!dis) b.onclick=()=>{currentPage=pg;renderTable();};return b;};
+  cont.appendChild(btn('‹',currentPage-1,currentPage===1));
+  const range=[];
+  for(let i=1;i<=pages;i++){if(i===1||i===pages||Math.abs(i-currentPage)<=1) range.push(i);else if(range[range.length-1]!=='…') range.push('…');}
+  range.forEach(p=>{if(p==='…'){const s=document.createElement('span');s.textContent='…';s.style.cssText='color:#64748b;padding:0 4px;line-height:30px';cont.appendChild(s);}else cont.appendChild(btn(p,p,false,p===currentPage));});
+  cont.appendChild(btn('›',currentPage+1,currentPage===pages));
+}
+
+// ═══════════════════════════════════════════════════════
+// EXPORT — Excel
+// ═══════════════════════════════════════════════════════
+function getSortedData(){
+  return[...filteredData].sort((a,b)=>{let av=a[sortKey],bv=b[sortKey];if(typeof av==='string') return sortDir==='asc'?av.localeCompare(bv):bv.localeCompare(av);return sortDir==='asc'?av-bv:bv-av;});
+}
+function exportExcel(){
+  const sorted=getSortedData();
+  const headers=['Nama Gudang','Plant','Produsen','Provinsi','Jenis','Kategori','Material Description','UoM','Unrestricted','Intransit','Blocked','Sisa STO','Sisa SO','GI','GR','Qty SO','Qty DO'];
+  const rows=sorted.map(d=>headers.map(h=>d[h]!==undefined?d[h]:''));
+  const ws=XLSX.utils.aoa_to_sheet([headers,...rows]);
+  ws['!cols']=headers.map(h=>({wch:Math.max(h.length+3,14)}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Stok Pupuk');
+  XLSX.writeFile(wb,'Laporan_Stok_Pupuk.xlsx');
+}
+
+// ═══════════════════════════════════════════════════════
+// EXPORT — CSV
+// ═══════════════════════════════════════════════════════
+function exportCSV(){
+  const sorted=getSortedData();
+  const headers=['Nama Gudang','Plant','Produsen','Provinsi','Jenis','Kategori','Material Description','UoM','Unrestricted','Intransit','Blocked','Sisa STO','Sisa SO','GI','GR','Qty SO','Qty DO'];
+  const esc=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const lines=[headers.map(esc).join(','),...sorted.map(d=>headers.map(h=>esc(d[h]!==undefined?d[h]:'')).join(','))];
+  const blob=new Blob(['\uFEFF'+lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Laporan_Stok_Pupuk.csv';a.click();URL.revokeObjectURL(a.href);
+}
+
+// ═══════════════════════════════════════════════════════
+// EXPORT — PDF (via Print)
+// ═══════════════════════════════════════════════════════
+function exportPDF(){
+  // Build full-data print table (all filtered rows, no pagination)
+  const sorted=getSortedData();
+  const headers=['Gudang','Plant','Produsen','Jenis','Material','UoM','Stok Fisik','Intransit','Sisa STO','Sisa SO'];
+  const keys=['Nama Gudang','Plant','Produsen','Jenis','Material Description','UoM','Unrestricted','Intransit','Sisa STO','Sisa SO'];
+  const pc=p=>p==='PKG'?'color:#1d4ed8':p==='PKT'?'color:#6d28d9':'color:#047857';
+  const tableHTML=`
+  <table style="width:100%;border-collapse:collapse;font-size:10px;font-family:Arial,sans-serif">
+    <thead>
+      <tr style="background:#1e3a5f;color:#fff">
+        ${headers.map(h=>`<th style="padding:7px 9px;text-align:left;border:1px solid #2d5a9e;font-size:9px;letter-spacing:.04em;text-transform:uppercase">${h}</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody>
+      ${sorted.map((d,i)=>`<tr style="background:${i%2===0?'#fff':'#f0f4fb'}">
+        ${keys.map((k,ki)=>{
+          let val=d[k]!==undefined?d[k]:'';
+          let style='padding:6px 9px;border:1px solid #dde3ef;';
+          if(ki>=6) style+='text-align:right;font-family:monospace;font-size:9px;';
+          if(ki===2) style+=pc(String(val))+';font-weight:700;';
+          if(typeof val==='number') val=fmtFull(val);
+          return`<td style="${style}">${val}</td>`;
+        }).join('')}
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+
+  // Active filters summary
+  const prov=document.getElementById('fProvinsi').value;
+  const prod=document.getElementById('fProdusen').value;
+  const jenis=document.getElementById('fJenis').value;
+  const kat=document.getElementById('fKategori').value;
+  const selGud=[...ddSelected['Gudang']];
+  const selMat=[...ddSelected['Material']];
+  const filterSummary=[
+    prov?`Provinsi: ${prov}`:'',prod?`Produsen: ${prod}`:'',
+    selGud.length?`Gudang: ${selGud.slice(0,3).join(', ')}${selGud.length>3?' (+'+( selGud.length-3)+')':''}` :'',
+    selMat.length?`Material: ${selMat.slice(0,2).join(', ')}${selMat.length>2?' (+'+(selMat.length-2)+')':''}` :'',
+    jenis?`Jenis: ${jenis}`:'',kat?`Kategori: ${kat}`:''
+  ].filter(Boolean).join(' | ') || 'Semua data';
+
+  const win=window.open('','_blank');
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
+  <title>Laporan Stok Pupuk</title>
+  <style>
+    body{font-family:Arial,sans-serif;margin:0;padding:20px;background:#fff;color:#000}
+    .print-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;padding-bottom:12px;border-bottom:2px solid #1e3a5f}
+    .print-title{font-size:18px;font-weight:700;color:#1e3a5f}
+    .print-sub{font-size:11px;color:#555;margin-top:3px}
+    .print-meta{text-align:right;font-size:10px;color:#777}
+    .filter-bar{background:#f0f4fb;border:1px solid #dde3ef;border-radius:5px;padding:7px 12px;margin-bottom:14px;font-size:10px;color:#444}
+    .filter-label{font-weight:700;color:#1e3a5f;margin-right:8px}
+    .kpi-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+    .kpi-box{background:#f0f4fb;border:1px solid #dde3ef;border-radius:6px;padding:10px 14px;min-width:120px;text-align:center}
+    .kpi-box .kl{font-size:9px;color:#555;text-transform:uppercase;letter-spacing:.05em}
+    .kpi-box .kv{font-size:16px;font-weight:700;color:#1e3a5f;font-family:monospace}
+    @media print{@page{margin:1.5cm;size:A4 landscape}body{padding:0}}
+  </style>
+  </head><body>
+  <div class="print-header">
+    <div>
+      <div class="print-title">🌱 Laporan Stok Pupuk — Pupuk Indonesia</div>
+      <div class="print-sub">Wilayah Lampung &amp; Bengkulu · PUSRI · PKG · PKT</div>
+    </div>
+    <div class="print-meta">
+      <div>Dicetak: ${new Date().toLocaleString('id-ID')}</div>
+      <div>Total data: ${sorted.length} baris</div>
+    </div>
+  </div>
+  <div class="filter-bar"><span class="filter-label">Filter aktif:</span>${filterSummary}</div>
+  <div class="kpi-row">
+    ${[
+      ['Stok Fisik (TON)',fmt(filteredData.filter(d=>d.UoM==='TON').reduce((a,d)=>a+(+d['Unrestricted']||0),0))],
+      ['Intransit (TON)',fmt(filteredData.filter(d=>d.UoM==='TON').reduce((a,d)=>a+(+d['Intransit']||0),0))],
+      ['Sisa STO (TON)',fmt(filteredData.filter(d=>d.UoM==='TON').reduce((a,d)=>a+(+d['Sisa STO']||0),0))],
+      ['Sisa SO (TON)',fmt(filteredData.filter(d=>d.UoM==='TON').reduce((a,d)=>a+(+d['Sisa SO']||0),0))],
+      ['Akumulasi Stok',fmt((()=>{const t=filteredData.filter(d=>d.UoM==='TON');const s=k=>t.reduce((a,d)=>a+(+d[k]||0),0);return(s('Unrestricted')+s('Intransit')+s('Sisa STO'))-s('Sisa SO');})())],
+    ].map(([l,v])=>`<div class="kpi-box"><div class="kl">${l}</div><div class="kv">${v}</div></div>`).join('')}
+  </div>
+  ${tableHTML}
+  <script>window.onload=()=>window.print();<\/script>
+  </body></html>`);
+  win.document.close();
+}
+
+// ═══════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════
+function hideSplash(){document.getElementById('splash').style.display='none';}
+function showUploadModal(){document.getElementById('uploadModal').classList.add('open');}
+function hideUploadModal(){document.getElementById('uploadModal').classList.remove('open');}
+
+// ═══════════════════════════════════════════════════════
+// THEME TOGGLE
+// ═══════════════════════════════════════════════════════
+function toggleTheme(){
+  const html=document.documentElement;
+  const isDark=html.getAttribute('data-theme')==='dark';
+  const newTheme=isDark?'light':'dark';
+  html.setAttribute('data-theme',newTheme);
+  document.getElementById('themeBtn').textContent=isDark?'🌙':'☀️';
+  localStorage.setItem('dashTheme',newTheme);
+  // Update chart colors after theme switch
+  const grid=isDark?'#e2e8f0':'#1f2d4a';
+  const tick=isDark?'#475569':'#94a3b8';
+  Object.values(charts).forEach(c=>{
+    if(!c||!c.options) return;
+    ['x','y'].forEach(ax=>{
+      if(c.options.scales&&c.options.scales[ax]){
+        c.options.scales[ax].grid.color=grid;
+        c.options.scales[ax].ticks.color=tick;
+      }
+    });
+    if(c.options.plugins&&c.options.plugins.legend&&c.options.plugins.legend.labels)
+      c.options.plugins.legend.labels.color=tick;
+    c.update();
+  });
+}
+// Restore saved theme on load
+(function(){
+  const saved=localStorage.getItem('dashTheme')||'dark';
+  document.documentElement.setAttribute('data-theme',saved);
+  const btn=document.getElementById('themeBtn');
+  if(btn) btn.textContent=saved==='dark'?'🌙':'☀️';
+})();
+</script>
+</body>
+</html>
